@@ -1,0 +1,24 @@
+from datetime import datetime
+
+from pydantic import BaseModel
+
+
+class TelegramUserRead(BaseModel):
+    id: int
+    telegram_user_id: int
+    username: str | None
+    first_name: str | None
+    joined_at: datetime
+    last_active_at: datetime
+    status: str
+
+    model_config = {"from_attributes": True}
+
+
+class UserStatsRead(BaseModel):
+    total_users: int
+    new_users_today: int
+    new_users_7_days: int
+    active_users: int
+    idle_users: int
+    inactive_users: int
