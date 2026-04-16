@@ -31,7 +31,6 @@ export default function OverviewPage() {
               </div>
               <div>
                 <p className="text-sm font-semibold uppercase tracking-wide text-accent">Operational snapshot</p>
-                <h3 className="mt-1 text-2xl font-semibold tracking-normal">Berita saham siap dipantau dan dikirim.</h3>
                 <p className="mt-2 text-sm leading-6 text-muted">
                   Dashboard ini fokus ke status user, artikel hari ini, pengiriman, dan error terbaru.
                 </p>

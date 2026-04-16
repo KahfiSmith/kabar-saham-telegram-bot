@@ -1,0 +1,45 @@
+import type { Announcement } from "@/types/announcement";
+import { StatusBadge } from "@/components/ui/status-badge";
+
+export function AnnouncementsTable({
+  announcements,
+  loading,
+}: {
+  announcements: Announcement[];
+  loading: boolean;
+}) {
+  return (
+    <div className="overflow-hidden rounded-lg border border-line bg-white shadow-sm">
+      <table className="w-full min-w-[720px] text-left text-sm">
+        <thead className="bg-surface text-xs uppercase tracking-wide text-muted">
+          <tr>
+            <th className="px-4 py-3">Title</th>
+            <th className="px-4 py-3">Type</th>
+            <th className="px-4 py-3">Status</th>
+            <th className="px-4 py-3">Sent At</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-line">
+          {loading || announcements.length === 0 ? (
+            <tr>
+              <td className="px-4 py-4 text-muted" colSpan={4}>
+                {loading ? "Loading announcements..." : "Belum ada announcement."}
+              </td>
+            </tr>
+          ) : (
+            announcements.map((announcement) => (
+              <tr className="transition hover:bg-surface/70" key={announcement.id}>
+                <td className="px-4 py-3 font-medium">{announcement.title}</td>
+                <td className="px-4 py-3">{announcement.type}</td>
+                <td className="px-4 py-3">
+                  <StatusBadge status={announcement.status} />
+                </td>
+                <td className="px-4 py-3 text-muted">{announcement.sent_at ?? "-"}</td>
+              </tr>
+            ))
+          )}
+        </tbody>
+      </table>
+    </div>
+  );
+}
