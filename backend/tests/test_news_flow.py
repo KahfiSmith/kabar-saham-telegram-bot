@@ -1,0 +1,174 @@
+import asyncio
+from datetime import UTC, datetime
+
+import pytest
+from sqlalchemy import select, create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.collectors.base import BaseCollector, CollectedArticle
+from app.core.config import settings
+from app.core.database import Base
+from app.models import Article, Delivery, ErrorLog, Source
+from app.workers.fetch_news import fetch_news_from_sources
+from app.workers.send_pending_news import send_pending_articles
+
+
+@pytest.fixture()
+def db_session():
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    Session = sessionmaker(bind=engine)
+    with Session() as db:
+        yield db
+
+
+class StaticCollector(BaseCollector):
+    def collect(self) -> list[CollectedArticle]:
+        return [
+            CollectedArticle(
+                title="IHSG menguat, saham BBCA ikut naik",
+                url="https://example.com/first",
+                source="Example RSS",
+                published_at=datetime(2026, 4, 16, tzinfo=UTC),
+                summary="First summary",
+            ),
+            CollectedArticle(
+                title="Duplicate saham article",
+                url="https://example.com/first",
+                source="Example RSS",
+            ),
+            CollectedArticle(
+                title="Harga minyak dunia turun",
+                url="https://example.com/not-stock",
+                source="Example RSS",
+            ),
+        ]
+
+
+class FailingCollector(BaseCollector):
+    def collect(self) -> list[CollectedArticle]:
+        raise RuntimeError("feed unavailable")
+
+
+def add_source(db_session, name: str = "Example RSS") -> Source:
+    source = Source(
+        name=name,
+        type="rss",
+        url="https://example.com/feed.xml",
+        is_active=True,
+        status="active",
+    )
+    db_session.add(source)
+    db_session.commit()
+    return source
+
+
+def test_fetch_news_stores_articles_and_dedupes_by_url(db_session):
+    add_source(db_session)
+
+    first_result = fetch_news_from_sources(db_session, collector_factory=lambda source: StaticCollector())
+    second_result = fetch_news_from_sources(db_session, collector_factory=lambda source: StaticCollector())
+
+    articles = list(db_session.scalars(select(Article)).all())
+
+    assert first_result["inserted"] == 1
+    assert first_result["duplicates"] == 1
+    assert first_result["filtered"] == 1
+    assert second_result["inserted"] == 0
+    assert second_result["duplicates"] == 2
+    assert second_result["filtered"] == 1
+    assert len(articles) == 1
+    assert articles[0].url == "https://example.com/first"
+    assert articles[0].status == "pending"
+
+
+def test_fetch_news_logs_source_errors(db_session):
+    source = add_source(db_session)
+
+    result = fetch_news_from_sources(db_session, collector_factory=lambda source: FailingCollector())
+
+    db_session.refresh(source)
+    errors = list(db_session.scalars(select(ErrorLog)).all())
+
+    assert result["errors"] == 1
+    assert source.status == "error"
+    assert len(errors) == 1
+    assert errors[0].module == "fetch_news"
+    assert "feed unavailable" in errors[0].error_message
+
+
+def test_send_pending_articles_sends_to_telegram_and_records_delivery(db_session):
+    article = Article(
+        title="Market update",
+        url="https://example.com/market-update",
+        source="Example RSS",
+        status="pending",
+    )
+    db_session.add(article)
+    db_session.commit()
+    sent_messages: list[tuple[str, str]] = []
+
+    async def fake_sender(text: str, chat_id: str) -> None:
+        sent_messages.append((text, chat_id))
+
+    result = asyncio.run(send_pending_articles(db_session, sender=fake_sender, chat_id="12345"))
+
+    db_session.refresh(article)
+    deliveries = list(db_session.scalars(select(Delivery)).all())
+
+    assert result == {"pending": 1, "sent": 1, "failed": 0, "skipped": 0}
+    assert article.status == "sent"
+    assert len(deliveries) == 1
+    assert deliveries[0].status == "sent"
+    assert sent_messages == [("Market update\n\nhttps://example.com/market-update", "12345")]
+
+
+def test_send_pending_articles_logs_missing_telegram_config(db_session, monkeypatch):
+    monkeypatch.setattr(settings, "telegram_bot_token", "your_telegram_bot_token")
+    monkeypatch.setattr(settings, "telegram_chat_id", "your_test_chat_id")
+    article = Article(
+        title="Market update",
+        url="https://example.com/market-update",
+        source="Example RSS",
+        status="pending",
+    )
+    db_session.add(article)
+    db_session.commit()
+
+    result = asyncio.run(send_pending_articles(db_session))
+
+    db_session.refresh(article)
+    errors = list(db_session.scalars(select(ErrorLog)).all())
+    deliveries = list(db_session.scalars(select(Delivery)).all())
+
+    assert result == {"pending": 1, "sent": 0, "failed": 0, "skipped": 1}
+    assert article.status == "pending"
+    assert deliveries == []
+    assert len(errors) == 1
+    assert errors[0].module == "send_pending_news"
+
+
+def test_rss_collector_removes_image_html_from_summary(monkeypatch):
+    from app.collectors.rss_collector import RSSCollector
+
+    class FakeFeed:
+        bozo = False
+        entries = [
+            {
+                "title": "IHSG naik",
+                "link": "https://example.com/ihsg",
+                "summary": '<img src="https://example.com/image.jpg">Saham bank menguat',
+            }
+        ]
+
+    monkeypatch.setattr("app.collectors.rss_collector.feedparser.parse", lambda url: FakeFeed())
+
+    articles = RSSCollector("Example RSS", "https://example.com/feed.xml").collect()
+
+    assert articles[0].summary == "Saham bank menguat"
+    assert "img" not in articles[0].summary
