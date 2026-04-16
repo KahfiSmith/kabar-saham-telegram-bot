@@ -1,0 +1,50 @@
+from fastapi import HTTPException
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.collectors.base import CollectedArticle
+from app.models.article import Article
+
+
+class ArticleRepository:
+    def __init__(self, db: Session) -> None:
+        self.db = db
+
+    def list(self, limit: int | None = None) -> list[Article]:
+        statement = select(Article).order_by(Article.collected_at.desc())
+        if limit is not None:
+            statement = statement.limit(limit)
+        return list(self.db.scalars(statement).all())
+
+    def get(self, article_id: int) -> Article:
+        article = self.db.get(Article, article_id)
+        if article is None:
+            raise HTTPException(status_code=404, detail="Article not found")
+        return article
+
+    def exists_by_url(self, url: str) -> bool:
+        return self.db.scalar(select(Article.id).where(Article.url == url).limit(1)) is not None
+
+    def create_from_collected(self, article: CollectedArticle) -> Article:
+        db_article = Article(
+            title=article.title[:512],
+            url=article.url,
+            source=article.source,
+            published_at=article.published_at,
+            summary=article.summary,
+            status="pending",
+        )
+        self.db.add(db_article)
+        self.db.flush()
+        return db_article
+
+    def list_pending(self, limit: int | None = None) -> list[Article]:
+        statement = select(Article).where(Article.status == "pending").order_by(Article.collected_at.asc())
+        if limit is not None:
+            statement = statement.limit(limit)
+        return list(self.db.scalars(statement).all())
+
+    def mark_status(self, article: Article, status: str) -> Article:
+        article.status = status
+        self.db.flush()
+        return article
