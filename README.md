@@ -1,0 +1,528 @@
+# Kabar Saham Telegram Bot
+
+Panduan ini menjelaskan tahapan menjalankan project secara lokal: backend FastAPI, database SQLite, RSS news collector, Telegram sender, dan dashboard Next.js.
+
+## Prasyarat
+
+Pastikan sudah tersedia:
+
+- Python 3.14+
+- Node.js 22+
+- npm
+- SQLite CLI opsional, hanya untuk cek isi database manual
+
+Struktur utama:
+
+```text
+kabar-saham-telegram-bot/
+├── backend/
+├── frontend/
+├── README.md
+└── README_kabar_saham_bot.md
+```
+
+## 1. Setup Backend
+
+Masuk ke folder backend:
+
+```bash
+cd "/home/kahfismith/Kahfi/Project/Web Developement/kabar-saham-telegram-bot/backend"
+```
+
+Buat dan aktifkan virtual environment:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+```
+
+Install dependency:
+
+```bash
+pip install -r requirements.txt
+```
+
+Kalau prompt terminal sudah diawali `(.venv)`, virtualenv sudah aktif.
+
+## 2. Setup Environment Backend
+
+File lokal backend:
+
+```text
+backend/.env
+```
+
+Minimal isi untuk local development:
+
+```env
+APP_NAME=Kabar Saham Bot
+APP_ENV=development
+APP_DEBUG=true
+API_V1_PREFIX=/api
+
+DATABASE_URL=sqlite:///./kabar_saham.db
+
+TELEGRAM_BOT_TOKEN=your_telegram_bot_token
+TELEGRAM_CHAT_ID=your_test_chat_id
+TELEGRAM_USE_POLLING=true
+
+NEWS_FETCH_INTERVAL_MINUTES=5
+ANNOUNCEMENT_CHECK_INTERVAL_MINUTES=1
+
+LOG_LEVEL=INFO
+```
+
+Catatan:
+
+- Jangan commit token Telegram asli.
+- Untuk local, SQLite sudah cukup. Tidak perlu Docker.
+- File DB akan dibuat di `backend/kabar_saham.db`.
+
+## 3. Setup Database SQLite
+
+Dari folder `backend`, jalankan migration:
+
+```bash
+alembic upgrade head
+```
+
+Cek tabel:
+
+```bash
+sqlite3 kabar_saham.db ".tables"
+```
+
+Tabel yang harus ada antara lain:
+
+```text
+articles
+deliveries
+error_logs
+sources
+telegram_users
+announcements
+```
+
+## 4. Seed RSS Sources
+
+Masukkan default RSS sources ke database:
+
+```bash
+python -m app.workers.seed_sources
+```
+
+Output contoh:
+
+```text
+Seeded RSS sources: created=3 skipped=0
+```
+
+Cek source:
+
+```bash
+sqlite3 kabar_saham.db "SELECT id, name, type, url, is_active, status FROM sources;"
+```
+
+Jika salah satu source RSS error terus, bisa nonaktifkan sementara:
+
+```bash
+sqlite3 kabar_saham.db "UPDATE sources SET is_active = 0, status = 'inactive' WHERE name = 'Bisnis Market';"
+```
+
+## 5. Fetch RSS News
+
+Ambil berita dari RSS dan simpan ke SQLite:
+
+```bash
+python -m app.workers.fetch_news
+```
+
+Output contoh:
+
+```text
+Fetch news complete: sources=2 collected=125 filtered=20 inserted=105 duplicates=0 errors=0
+```
+
+Worker hanya menyimpan artikel yang terdeteksi terkait saham/pasar modal. Filter ini memakai keyword eksplisit seperti `saham`, `IHSG`, `IDX`, `BEI`, `emiten`, `dividen`, `IPO`, `buyback`, `LQ45`, serta beberapa kode saham umum seperti `BBCA`, `BBRI`, `BMRI`, `TLKM`, dan lainnya.
+
+Jalankan kedua kali untuk memastikan dedupe berjalan:
+
+```bash
+python -m app.workers.fetch_news
+```
+
+Output kedua biasanya:
+
+```text
+Fetch news complete: sources=2 collected=125 filtered=20 inserted=0 duplicates=105 errors=0
+```
+
+Cek artikel:
+
+```bash
+sqlite3 kabar_saham.db "SELECT id, title, source, status FROM articles LIMIT 10;"
+```
+
+Cek error log:
+
+```bash
+sqlite3 kabar_saham.db "SELECT id, module, error_message, detail FROM error_logs ORDER BY id DESC LIMIT 10;"
+```
+
+## 6. Dapatkan Telegram Bot Token
+
+Buka Telegram dan chat `@BotFather`.
+
+1. Kirim:
+
+```text
+/newbot
+```
+
+2. Ikuti instruksi nama bot dan username bot.
+3. BotFather akan memberikan token.
+4. Simpan token ke `backend/.env`:
+
+```env
+TELEGRAM_BOT_TOKEN=token_dari_botfather
+```
+
+Jika token pernah dibagikan ke orang lain atau masuk chat publik, revoke token di BotFather:
+
+```text
+/mybots
+```
+
+Pilih bot, buka **API Token**, lalu pilih **Revoke current token**.
+
+## 7. Dapatkan Telegram Chat ID
+
+Untuk private chat:
+
+1. Buka bot kamu di Telegram.
+2. Klik **Start** atau kirim:
+
+```text
+/start
+```
+
+3. Kirim pesan test ke bot, misalnya:
+
+```text
+test
+```
+
+4. Buka URL ini di browser, ganti token:
+
+```text
+https://api.telegram.org/bot<TOKEN_KAMU>/getUpdates
+```
+
+5. Cari bagian:
+
+```json
+"chat": {
+  "id": 123456789,
+  "type": "private"
+}
+```
+
+6. Simpan `id` ke `.env`:
+
+```env
+TELEGRAM_CHAT_ID=123456789
+```
+
+Untuk channel:
+
+- Tambahkan bot sebagai admin channel.
+- Kirim pesan baru ke channel setelah bot jadi admin.
+- Buka `getUpdates`.
+- Chat ID channel biasanya negatif, contoh `-1001234567890`.
+
+## 8. Test Telegram Token dan Chat ID
+
+Dari folder `backend`, test token:
+
+```bash
+python -c "import asyncio; from telegram import Bot; from app.core.config import settings; me = asyncio.run(Bot(settings.telegram_bot_token).get_me()); print(me.username)"
+```
+
+Jika token benar, output adalah username bot.
+
+Test kirim pesan manual:
+
+```bash
+python -c "import asyncio; from telegram import Bot; from app.core.config import settings; asyncio.run(Bot(settings.telegram_bot_token).send_message(chat_id=settings.telegram_chat_id, text='Test Kabar Saham Bot'))"
+```
+
+Jika pesan masuk ke Telegram, token dan chat ID sudah benar.
+
+## 9. Kirim Pending News ke Telegram
+
+Sebelum mengirim, cek status artikel:
+
+```bash
+sqlite3 kabar_saham.db "SELECT status, COUNT(*) FROM articles GROUP BY status;"
+```
+
+Kirim 1 artikel dulu agar tidak spam:
+
+```bash
+python -m app.workers.send_pending_news --limit 1
+```
+
+Jika sukses, output contoh:
+
+```text
+Send pending news complete: pending=125 sent=1 failed=0 skipped=0
+```
+
+Kirim beberapa artikel:
+
+```bash
+python -m app.workers.send_pending_news --limit 5
+```
+
+Kirim semua pending artikel:
+
+```bash
+python -m app.workers.send_pending_news
+```
+
+Jika sebelumnya artikel gagal dan status menjadi `failed`, reset ke `pending`:
+
+```bash
+sqlite3 kabar_saham.db "UPDATE articles SET status='pending' WHERE status='failed';"
+```
+
+## 10. Jalankan Fetch + Send Sekali Jalan
+
+Kalau tidak mau menjalankan fetch dan send satu per satu, pakai worker ini:
+
+```bash
+python -m app.workers.run_once --send-limit 5
+```
+
+Worker ini akan:
+
+1. fetch RSS news
+2. filter artikel saham
+3. simpan artikel baru
+4. dedupe by URL
+5. kirim pending news ke Telegram sesuai `--send-limit`
+6. keluar setelah selesai
+
+Ini cocok untuk manual run atau cron karena tidak hidup terus-menerus.
+
+Contoh untuk cron setiap 5 menit:
+
+```cron
+*/5 * * * * cd "/home/kahfismith/Kahfi/Project/Web Developement/kabar-saham-telegram-bot/backend" && .venv/bin/python -m app.workers.run_once --send-limit 10 >> /tmp/kabar-saham-run.log 2>&1
+```
+
+## 11. Jalankan Scheduler Interval
+
+Kalau ingin satu process yang hidup dan menjalankan fetch+send berkala:
+
+```bash
+python -m app.workers.scheduler --run-immediately --interval-minutes 5 --send-limit 10
+```
+
+Artinya:
+
+- langsung jalan satu cycle saat start
+- lalu ulangi setiap 5 menit
+- maksimal kirim 10 artikel per cycle
+
+Stop scheduler dengan:
+
+```bash
+Ctrl+C
+```
+
+Catatan: scheduler memang harus hidup terus selama kamu ingin bot otomatis berjalan. Kalau tidak ingin process hidup terus, gunakan `run_once` dengan cron.
+
+## 12. Jalankan Backend API
+
+Dari folder `backend`:
+
+```bash
+source .venv/bin/activate
+uvicorn app.main:app --reload
+```
+
+Backend berjalan di:
+
+```text
+http://127.0.0.1:8000
+```
+
+Cek health:
+
+```bash
+curl http://127.0.0.1:8000/health
+```
+
+Endpoint penting:
+
+```text
+GET http://127.0.0.1:8000/api/news
+GET http://127.0.0.1:8000/api/sources
+GET http://127.0.0.1:8000/api/errors
+GET http://127.0.0.1:8000/api/overview
+```
+
+## 13. Jalankan Frontend Dashboard
+
+Buka terminal baru, masuk ke folder frontend:
+
+```bash
+cd "/home/kahfismith/Kahfi/Project/Web Developement/kabar-saham-telegram-bot/frontend"
+```
+
+Install dependency jika belum:
+
+```bash
+npm install
+```
+
+Jalankan dashboard:
+
+```bash
+npm run dev
+```
+
+Buka:
+
+```text
+http://localhost:3000
+```
+
+Halaman penting:
+
+```text
+http://localhost:3000/news
+http://localhost:3000/settings
+http://localhost:3000/errors
+```
+
+## 14. Workflow Harian Local Development
+
+Urutan umum saat development:
+
+```bash
+cd "/home/kahfismith/Kahfi/Project/Web Developement/kabar-saham-telegram-bot/backend"
+source .venv/bin/activate
+alembic upgrade head
+python -m app.workers.seed_sources
+python -m app.workers.run_once --send-limit 1
+uvicorn app.main:app --reload
+```
+
+Di terminal lain:
+
+```bash
+cd "/home/kahfismith/Kahfi/Project/Web Developement/kabar-saham-telegram-bot/frontend"
+npm run dev
+```
+
+## 15. Checks
+
+Backend tests:
+
+```bash
+cd backend
+source .venv/bin/activate
+python -m pytest
+```
+
+Frontend checks:
+
+```bash
+cd frontend
+npm run typecheck
+npm run lint
+npm run build
+```
+
+## 16. Troubleshooting
+
+### `sqlite3 kabar_saham.db` lalu query kosong
+
+Pastikan sudah menjalankan:
+
+```bash
+alembic upgrade head
+python -m app.workers.seed_sources
+python -m app.workers.fetch_news
+```
+
+### `articles` kosong
+
+Cek fetch output dan error log:
+
+```bash
+python -m app.workers.fetch_news
+sqlite3 kabar_saham.db "SELECT id, module, error_message, detail FROM error_logs ORDER BY id DESC LIMIT 10;"
+```
+
+### `Unauthorized` saat Telegram
+
+Token salah, sudah direvoke, atau bukan token bot yang sama.
+
+Fix:
+
+1. Revoke token di BotFather.
+2. Buat token baru.
+3. Update `TELEGRAM_BOT_TOKEN` di `backend/.env`.
+4. Test lagi:
+
+```bash
+python -c "import asyncio; from telegram import Bot; from app.core.config import settings; me = asyncio.run(Bot(settings.telegram_bot_token).get_me()); print(me.username)"
+```
+
+### `Chat not found`
+
+`TELEGRAM_CHAT_ID` salah, atau kamu belum kirim `/start` ke bot.
+
+Fix:
+
+1. Kirim `/start` ke bot.
+2. Buka `getUpdates`.
+3. Copy ulang `chat.id`.
+
+### `Forbidden`
+
+Biasanya bot tidak boleh mengirim ke target:
+
+- Untuk private chat: user belum klik `/start`.
+- Untuk channel: bot belum jadi admin channel.
+
+### `pending=0`
+
+Tidak ada artikel dengan status `pending`.
+
+Cek:
+
+```bash
+sqlite3 kabar_saham.db "SELECT status, COUNT(*) FROM articles GROUP BY status;"
+```
+
+Jika semua `failed`, reset untuk testing:
+
+```bash
+sqlite3 kabar_saham.db "UPDATE articles SET status='pending' WHERE status='failed';"
+```
+
+## 17. Catatan Production
+
+Untuk local MVP, SQLite cukup.
+
+Untuk production nanti, sebaiknya pindah ke PostgreSQL dan tambahkan:
+
+- scheduler process
+- admin authentication
+- retry policy
+- source management dari dashboard
+- deployment process
