@@ -1,0 +1,15 @@
+fastapi
+uvicorn[standard]
+sqlalchemy
+alembic
+pydantic-settings
+httpx
+feedparser
+beautifulsoup4
+lxml
+python-telegram-bot
+apscheduler
+loguru
+python-dotenv
+pytest
+pytest-asyncio

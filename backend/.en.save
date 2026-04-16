@@ -1,0 +1,21 @@
+mfmfm source "/home/kahfismith/Kahfi/Project/Web Developement/kabar-saham-telegram-bot/backend/.venv/bin/activate"
+python - <<'PY'
+  import asyncio
+  from telegram import Bot
+  from app.core.config import settings
+
+  async def main():
+      me = await Bot(settings.telegram_bot_token).get_me()
+      print(f"Bot OK: @{me.username}")
+
+  asyncio.run(main())
+  PY
+
+
+
+
+
+
+
+
+
