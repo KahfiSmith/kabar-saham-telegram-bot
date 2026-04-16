@@ -1,0 +1,32 @@
+from functools import lru_cache
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    app_name: str = "Kabar Saham Bot"
+    app_env: str = "development"
+    app_debug: bool = True
+    api_v1_prefix: str = "/api"
+
+    database_url: str = "sqlite:///./kabar_saham.db"
+
+    telegram_bot_token: str = "your_telegram_bot_token"
+    telegram_chat_id: str = "your_test_chat_id"
+    telegram_use_polling: bool = True
+
+    news_fetch_interval_minutes: int = Field(default=5, ge=1)
+    announcement_check_interval_minutes: int = Field(default=1, ge=1)
+
+    log_level: str = "INFO"
+
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
+
+
+settings = get_settings()
