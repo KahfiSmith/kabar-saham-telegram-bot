@@ -1,0 +1,18 @@
+from fastapi import APIRouter, Depends
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_db
+from app.schemas.telegram_user import TelegramUserRead, UserStatsRead
+from app.services.user_service import UserService
+
+router = APIRouter(prefix="/users", tags=["users"])
+
+
+@router.get("", response_model=list[TelegramUserRead])
+async def list_users(db: Session = Depends(get_db)) -> list[TelegramUserRead]:
+    return UserService(db).list_users()
+
+
+@router.get("/stats", response_model=UserStatsRead)
+async def get_user_stats(db: Session = Depends(get_db)) -> UserStatsRead:
+    return UserService(db).get_stats()
