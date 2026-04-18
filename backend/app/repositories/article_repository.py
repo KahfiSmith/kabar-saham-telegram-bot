@@ -1,5 +1,5 @@
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.collectors.base import CollectedArticle
@@ -10,11 +10,16 @@ class ArticleRepository:
     def __init__(self, db: Session) -> None:
         self.db = db
 
-    def list(self, limit: int | None = None) -> list[Article]:
+    def list(self, limit: int | None = None, offset: int = 0) -> list[Article]:
         statement = select(Article).order_by(Article.collected_at.desc())
+        if offset:
+            statement = statement.offset(offset)
         if limit is not None:
             statement = statement.limit(limit)
         return list(self.db.scalars(statement).all())
+
+    def count(self) -> int:
+        return self.db.scalar(select(func.count()).select_from(Article)) or 0
 
     def get(self, article_id: int) -> Article:
         article = self.db.get(Article, article_id)

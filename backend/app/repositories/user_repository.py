@@ -13,6 +13,47 @@ class UserRepository:
     def list(self) -> list[TelegramUser]:
         return list(self.db.scalars(select(TelegramUser).order_by(TelegramUser.joined_at.desc())).all())
 
+    def get_by_telegram_user_id(self, telegram_user_id: int) -> TelegramUser | None:
+        return self.db.scalar(select(TelegramUser).where(TelegramUser.telegram_user_id == telegram_user_id).limit(1))
+
+    def upsert_active_user(
+        self,
+        telegram_user_id: int,
+        username: str | None = None,
+        first_name: str | None = None,
+    ) -> TelegramUser:
+        user = self.get_by_telegram_user_id(telegram_user_id)
+        now = datetime.now(UTC)
+
+        if user is None:
+            user = TelegramUser(
+                telegram_user_id=telegram_user_id,
+                username=username,
+                first_name=first_name,
+                joined_at=now,
+                last_active_at=now,
+                status="active",
+            )
+            self.db.add(user)
+        else:
+            user.username = username
+            user.first_name = first_name
+            user.last_active_at = now
+            user.status = "active"
+
+        self.db.flush()
+        return user
+
+    def mark_inactive(self, telegram_user_id: int) -> TelegramUser | None:
+        user = self.get_by_telegram_user_id(telegram_user_id)
+        if user is None:
+            return None
+
+        user.status = "inactive"
+        user.last_active_at = datetime.now(UTC)
+        self.db.flush()
+        return user
+
     def count(self) -> int:
         return self.db.scalar(select(func.count()).select_from(TelegramUser)) or 0
 
