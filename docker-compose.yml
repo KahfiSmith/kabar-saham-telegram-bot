@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: kabar-saham-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: kabar_saham
+      POSTGRES_USER: kabar_saham
+      POSTGRES_PASSWORD: kahfismith
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kabar_saham -d kabar_saham"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:

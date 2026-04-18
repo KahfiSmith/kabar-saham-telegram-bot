@@ -1,6 +1,6 @@
 # Kabar Saham Telegram Bot
 
-Panduan ini menjelaskan tahapan menjalankan project secara lokal: backend FastAPI, database SQLite, RSS news collector, Telegram sender, dan dashboard Next.js.
+Panduan ini menjelaskan tahapan menjalankan project secara lokal: backend FastAPI, database PostgreSQL via Docker, RSS/news scraper collector, Telegram sender, dan dashboard Next.js.
 
 ## Prasyarat
 
@@ -9,7 +9,7 @@ Pastikan sudah tersedia:
 - Python 3.14+
 - Node.js 22+
 - npm
-- SQLite CLI opsional, hanya untuk cek isi database manual
+- Docker dan Docker Compose
 
 Struktur utama:
 
@@ -60,7 +60,7 @@ APP_ENV=development
 APP_DEBUG=true
 API_V1_PREFIX=/api
 
-DATABASE_URL=sqlite:///./kabar_saham.db
+DATABASE_URL=postgresql+psycopg://kabar_saham:kahfismith@localhost:5432/kabar_saham
 
 TELEGRAM_BOT_TOKEN=your_telegram_bot_token
 TELEGRAM_CHAT_ID=your_test_chat_id
@@ -75,10 +75,47 @@ LOG_LEVEL=INFO
 Catatan:
 
 - Jangan commit token Telegram asli.
-- Untuk local, SQLite sudah cukup. Tidak perlu Docker.
-- File DB akan dibuat di `backend/kabar_saham.db`.
+- PostgreSQL berjalan lewat Docker container `kabar-saham-postgres`.
+- Image PostgreSQL yang dipakai: `postgres:16-alpine`.
+- Data database tersimpan di Docker volume `postgres_data`.
 
-## 3. Setup Database SQLite
+## 3. Setup Database PostgreSQL
+
+Dari root project, jalankan container database:
+
+```bash
+docker compose up -d postgres
+```
+
+Jika Docker context masih mengarah ke Docker Desktop yang tidak aktif, pindahkan ke context default:
+
+```bash
+docker context use default
+```
+
+Jika Docker service belum hidup, jalankan:
+
+```bash
+sudo systemctl enable --now docker
+```
+
+Cek status container:
+
+```bash
+docker compose ps
+```
+
+Koneksi database lokal:
+
+```text
+Host: localhost
+Port: 5432
+Database: kabar_saham
+Username: kabar_saham
+Password: kahfismith
+```
+
+DBeaver bisa memakai koneksi database lokal di atas. Buat koneksi DBeaver setelah container Postgres sudah jalan.
 
 Dari folder `backend`, jalankan migration:
 
@@ -89,7 +126,7 @@ alembic upgrade head
 Cek tabel:
 
 ```bash
-sqlite3 kabar_saham.db ".tables"
+docker exec -it kabar-saham-postgres psql -U kabar_saham -d kabar_saham -c "\dt"
 ```
 
 Tabel yang harus ada antara lain:
@@ -103,9 +140,22 @@ telegram_users
 announcements
 ```
 
-## 4. Seed RSS Sources
+Urutan first run database:
 
-Masukkan default RSS sources ke database:
+```bash
+cd "/home/kahfismith/Kahfi/Project/Web Developement/kabar-saham-telegram-bot"
+docker context use default
+docker compose up -d postgres
+
+cd backend
+source .venv/bin/activate
+alembic upgrade head
+python -m app.workers.seed_sources
+```
+
+## 4. Seed News Sources
+
+Masukkan default news sources ke database:
 
 ```bash
 python -m app.workers.seed_sources
@@ -114,24 +164,40 @@ python -m app.workers.seed_sources
 Output contoh:
 
 ```text
-Seeded RSS sources: created=3 skipped=0
+Seeded sources: created=8 skipped=0
+```
+
+Default sources:
+
+```text
+RSS:
+- CNBC Indonesia Market
+- Kontan Investasi
+- Bisnis Market
+- Mikirduit
+
+Scraper:
+- EmitenNews
+- Indo Premier Sekuritas
+- Investor.id
+- Bursa Efek Indonesia
 ```
 
 Cek source:
 
 ```bash
-sqlite3 kabar_saham.db "SELECT id, name, type, url, is_active, status FROM sources;"
+docker exec -it kabar-saham-postgres psql -U kabar_saham -d kabar_saham -c "SELECT id, name, type, url, is_active, status FROM sources;"
 ```
 
 Jika salah satu source RSS error terus, bisa nonaktifkan sementara:
 
 ```bash
-sqlite3 kabar_saham.db "UPDATE sources SET is_active = 0, status = 'inactive' WHERE name = 'Bisnis Market';"
+docker exec -it kabar-saham-postgres psql -U kabar_saham -d kabar_saham -c "UPDATE sources SET is_active = false, status = 'inactive' WHERE name = 'Bisnis Market';"
 ```
 
-## 5. Fetch RSS News
+## 5. Fetch News
 
-Ambil berita dari RSS dan simpan ke SQLite:
+Ambil berita dari RSS/scraper dan simpan ke PostgreSQL:
 
 ```bash
 python -m app.workers.fetch_news
@@ -160,13 +226,13 @@ Fetch news complete: sources=2 collected=125 filtered=20 inserted=0 duplicates=1
 Cek artikel:
 
 ```bash
-sqlite3 kabar_saham.db "SELECT id, title, source, status FROM articles LIMIT 10;"
+docker exec -it kabar-saham-postgres psql -U kabar_saham -d kabar_saham -c "SELECT id, title, source, status FROM articles LIMIT 10;"
 ```
 
 Cek error log:
 
 ```bash
-sqlite3 kabar_saham.db "SELECT id, module, error_message, detail FROM error_logs ORDER BY id DESC LIMIT 10;"
+docker exec -it kabar-saham-postgres psql -U kabar_saham -d kabar_saham -c "SELECT id, module, error_message, detail FROM error_logs ORDER BY id DESC LIMIT 10;"
 ```
 
 ## 6. Dapatkan Telegram Bot Token
@@ -263,7 +329,7 @@ Jika pesan masuk ke Telegram, token dan chat ID sudah benar.
 Sebelum mengirim, cek status artikel:
 
 ```bash
-sqlite3 kabar_saham.db "SELECT status, COUNT(*) FROM articles GROUP BY status;"
+docker exec -it kabar-saham-postgres psql -U kabar_saham -d kabar_saham -c "SELECT status, COUNT(*) FROM articles GROUP BY status;"
 ```
 
 Kirim 1 artikel dulu agar tidak spam:
@@ -293,7 +359,7 @@ python -m app.workers.send_pending_news
 Jika sebelumnya artikel gagal dan status menjadi `failed`, reset ke `pending`:
 
 ```bash
-sqlite3 kabar_saham.db "UPDATE articles SET status='pending' WHERE status='failed';"
+docker exec -it kabar-saham-postgres psql -U kabar_saham -d kabar_saham -c "UPDATE articles SET status='pending' WHERE status='failed';"
 ```
 
 ## 10. Jalankan Fetch + Send Sekali Jalan
@@ -358,10 +424,18 @@ Backend berjalan di:
 http://127.0.0.1:8000
 ```
 
+Catatan: `GET /` akan mengembalikan `404 Not Found` karena backend ini tidak punya route home. Itu normal. Gunakan `/health`, `/docs`, atau endpoint `/api/...`.
+
 Cek health:
 
 ```bash
 curl http://127.0.0.1:8000/health
+```
+
+API docs:
+
+```text
+http://127.0.0.1:8000/docs
 ```
 
 Endpoint penting:
@@ -371,6 +445,18 @@ GET http://127.0.0.1:8000/api/news
 GET http://127.0.0.1:8000/api/sources
 GET http://127.0.0.1:8000/api/errors
 GET http://127.0.0.1:8000/api/overview
+```
+
+Get data berita dari terminal:
+
+```bash
+curl http://127.0.0.1:8000/api/news
+```
+
+Kalau hasilnya `[]`, isi artikel dulu:
+
+```bash
+python -m app.workers.fetch_news
 ```
 
 ## 13. Jalankan Frontend Dashboard
@@ -414,6 +500,9 @@ Urutan umum saat development:
 ```bash
 cd "/home/kahfismith/Kahfi/Project/Web Developement/kabar-saham-telegram-bot/backend"
 source .venv/bin/activate
+cd ..
+docker compose up -d postgres
+cd backend
 alembic upgrade head
 python -m app.workers.seed_sources
 python -m app.workers.run_once --send-limit 1
@@ -448,11 +537,71 @@ npm run build
 
 ## 16. Troubleshooting
 
-### `sqlite3 kabar_saham.db` lalu query kosong
+### `GET /` 404 di log backend
+
+Ini normal:
+
+```text
+GET / HTTP/1.1" 404 Not Found
+GET /favicon.ico HTTP/1.1" 404 Not Found
+GET /health HTTP/1.1" 200 OK
+```
+
+Backend tidak punya route `/` dan favicon. Pakai endpoint ini:
+
+```text
+http://127.0.0.1:8000/health
+http://127.0.0.1:8000/docs
+http://127.0.0.1:8000/api/news
+```
+
+### Docker daemon belum jalan
+
+Jika muncul error seperti:
+
+```text
+failed to connect to the docker API
+Cannot connect to the Docker daemon
+```
+
+Jalankan:
+
+```bash
+docker context use default
+sudo systemctl enable --now docker
+systemctl is-active docker
+```
+
+Jika output sudah `active`, ulangi:
+
+```bash
+docker compose up -d postgres
+```
+
+### Permission denied ke Docker socket
+
+Jika muncul:
+
+```text
+permission denied while trying to connect to the Docker daemon socket
+```
+
+Tambahkan user ke group Docker:
+
+```bash
+sudo usermod -aG docker $USER
+```
+
+Lalu logout/login atau restart session terminal.
+
+### Tabel PostgreSQL kosong
 
 Pastikan sudah menjalankan:
 
 ```bash
+cd "/home/kahfismith/Kahfi/Project/Web Developement/kabar-saham-telegram-bot"
+docker compose up -d postgres
+cd backend
 alembic upgrade head
 python -m app.workers.seed_sources
 python -m app.workers.fetch_news
@@ -464,7 +613,7 @@ Cek fetch output dan error log:
 
 ```bash
 python -m app.workers.fetch_news
-sqlite3 kabar_saham.db "SELECT id, module, error_message, detail FROM error_logs ORDER BY id DESC LIMIT 10;"
+docker exec -it kabar-saham-postgres psql -U kabar_saham -d kabar_saham -c "SELECT id, module, error_message, detail FROM error_logs ORDER BY id DESC LIMIT 10;"
 ```
 
 ### `Unauthorized` saat Telegram
@@ -506,20 +655,18 @@ Tidak ada artikel dengan status `pending`.
 Cek:
 
 ```bash
-sqlite3 kabar_saham.db "SELECT status, COUNT(*) FROM articles GROUP BY status;"
+docker exec -it kabar-saham-postgres psql -U kabar_saham -d kabar_saham -c "SELECT status, COUNT(*) FROM articles GROUP BY status;"
 ```
 
 Jika semua `failed`, reset untuk testing:
 
 ```bash
-sqlite3 kabar_saham.db "UPDATE articles SET status='pending' WHERE status='failed';"
+docker exec -it kabar-saham-postgres psql -U kabar_saham -d kabar_saham -c "UPDATE articles SET status='pending' WHERE status='failed';"
 ```
 
 ## 17. Catatan Production
 
-Untuk local MVP, SQLite cukup.
-
-Untuk production nanti, sebaiknya pindah ke PostgreSQL dan tambahkan:
+Database project ini sudah diarahkan ke PostgreSQL. Untuk production nanti, tambahkan:
 
 - scheduler process
 - admin authentication
