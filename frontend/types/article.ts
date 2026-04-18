@@ -8,3 +8,10 @@ export type Article = {
   summary: string | null;
   status: string;
 };
+
+export type ArticlePage = {
+  items: Article[];
+  total: number;
+  limit: number;
+  offset: number;
+};
