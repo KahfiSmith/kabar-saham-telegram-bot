@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.collectors.base import BaseCollector
 from app.collectors.rss_collector import RSSCollector
+from app.collectors.scraper_collector import ScraperCollector
 from app.core.database import SessionLocal
 from app.models.source import Source
 from app.repositories.article_repository import ArticleRepository
@@ -16,6 +17,8 @@ CollectorFactory = Callable[[Source], BaseCollector]
 
 
 def _default_collector_factory(source: Source) -> BaseCollector:
+    if source.type == "scraper":
+        return ScraperCollector(source.name, source.url)
     return RSSCollector(source.name, source.url)
 
 
@@ -37,7 +40,7 @@ def fetch_news_from_sources(
         "errors": 0,
     }
 
-    for source in source_repository.list_active_rss():
+    for source in source_repository.list_active_collectable():
         result["sources"] += 1
         source_id = source.id
         source_name = source.name

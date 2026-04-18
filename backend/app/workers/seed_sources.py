@@ -4,7 +4,7 @@ from app.core.database import SessionLocal
 from app.repositories.source_repository import SourceRepository
 from app.schemas.source import SourceCreate
 
-DEFAULT_RSS_SOURCES = [
+DEFAULT_SOURCES = [
     {
         "name": "CNBC Indonesia Market",
         "type": "rss",
@@ -18,11 +18,41 @@ DEFAULT_RSS_SOURCES = [
         "is_active": True,
     },
     {
-        "name": "Bisnis Market",
-        "type": "rss",
-        "url": "https://market.bisnis.com/rss",
+        "name": "Indo Premier Sekuritas",
+        "type": "scraper",
+        "url": "https://www.indopremier.com/ipotnews/",
         "is_active": True,
     },
+    {
+        "name": "Investor.id",
+        "type": "scraper",
+        "url": "https://investor.id/market",
+        "is_active": True,
+    },
+    {
+        "name": "Bursa Efek Indonesia",
+        "type": "scraper",
+        "url": "https://www.idx.id/id/berita/pengumuman",
+        "is_active": True,
+    },
+    # {
+    #     "name": "Bisnis Market",
+    #     "type": "rss",
+    #     "url": "https://market.bisnis.com/rss",
+    #     "is_active": False,
+    # },
+    # {
+    #     "name": "Mikirduit",
+    #     "type": "rss",
+    #     "url": "https://www.mikirduit.com/rss/",
+    #     "is_active": False,
+    # },
+    # {
+    #     "name": "EmitenNews",
+    #     "type": "scraper",
+    #     "url": "https://www.emitennews.com/",
+    #     "is_active": False,
+    # },
 ]
 
 
@@ -31,7 +61,7 @@ def seed_default_sources(db: Session) -> dict[str, int]:
     created = 0
     skipped = 0
 
-    for source in DEFAULT_RSS_SOURCES:
+    for source in DEFAULT_SOURCES:
         _, was_created = repository.create_if_missing(SourceCreate(**source))
         if was_created:
             created += 1
@@ -45,7 +75,7 @@ def seed_default_sources(db: Session) -> dict[str, int]:
 def main() -> None:
     with SessionLocal() as db:
         result = seed_default_sources(db)
-    print(f"Seeded RSS sources: created={result['created']} skipped={result['skipped']}")
+    print(f"Seeded sources: created={result['created']} skipped={result['skipped']}")
 
 
 if __name__ == "__main__":
