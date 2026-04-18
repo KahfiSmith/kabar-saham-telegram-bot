@@ -1,5 +1,6 @@
 import type { ErrorLog } from "@/types/error";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { formatDateTime } from "@/lib/date";
 
 export function ErrorsTable({ errors, loading }: { errors: ErrorLog[]; loading: boolean }) {
   return (
@@ -25,7 +26,7 @@ export function ErrorsTable({ errors, loading }: { errors: ErrorLog[]; loading: 
               <tr className="transition hover:bg-surface/70" key={error.id}>
                 <td className="px-4 py-3 font-medium">{error.module}</td>
                 <td className="px-4 py-3">{error.error_message}</td>
-                <td className="px-4 py-3 text-muted">{error.created_at}</td>
+                <td className="px-4 py-3 text-muted">{formatDateTime(error.created_at)}</td>
                 <td className="px-4 py-3">
                   <StatusBadge status={error.resolved ? "active" : "error"} />
                 </td>

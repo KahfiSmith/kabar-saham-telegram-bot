@@ -1,6 +1,7 @@
 import type { Announcement } from "@/types/announcement";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { useSendAnnouncement } from "@/hooks/use-announcements";
+import { formatDateTime } from "@/lib/date";
 
 export function AnnouncementsTable({
   announcements,
@@ -38,7 +39,7 @@ export function AnnouncementsTable({
                 <td className="px-4 py-3">
                   <StatusBadge status={announcement.status} />
                 </td>
-                <td className="px-4 py-3 text-muted">{announcement.sent_at ?? "-"}</td>
+                <td className="px-4 py-3 text-muted">{formatDateTime(announcement.sent_at)}</td>
                 <td className="px-4 py-3">
                   {announcement.status === "sent" ? (
                     <span className="text-sm text-muted">Sent</span>

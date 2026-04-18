@@ -1,5 +1,6 @@
 import type { TelegramUser } from "@/types/user";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { formatDateTime } from "@/lib/date";
 
 export function UsersTable({ users, loading }: { users: TelegramUser[]; loading: boolean }) {
   return (
@@ -27,7 +28,7 @@ export function UsersTable({ users, loading }: { users: TelegramUser[]; loading:
                 <td className="px-4 py-3 font-medium">{user.username ?? "-"}</td>
                 <td className="px-4 py-3">{user.telegram_user_id}</td>
                 <td className="px-4 py-3">{user.first_name ?? "-"}</td>
-                <td className="px-4 py-3 text-muted">{user.joined_at}</td>
+                <td className="px-4 py-3 text-muted">{formatDateTime(user.joined_at)}</td>
                 <td className="px-4 py-3">
                   <StatusBadge status={user.status} />
                 </td>
