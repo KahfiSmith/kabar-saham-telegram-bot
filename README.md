@@ -567,7 +567,7 @@ Tanggal di dashboard diformat dengan timezone `Asia/Jakarta`, contoh:
 18 Apr 2026, 22:30
 ```
 
-Dashboard memakai aksen gradient ringan dari theme Tailwind untuk membedakan wadah utama dan metric cards tanpa mengubah flow data.
+Dashboard memakai aksen gradient hijau ringan pada area konten kanan setelah sidebar. Page container dan cards tetap tanpa wrapper tambahan agar grid data tetap clean.
 
 Tab browser frontend memakai favicon dari:
 

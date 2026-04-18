@@ -23,7 +23,7 @@ export default function OverviewPage() {
   return (
     <PageContainer title="Overview" description="Ringkasan bot, koleksi berita saham, pengiriman Telegram, dan error operasional.">
       <section className="grid gap-4 xl:grid-cols-[0.9fr_1.1fr]">
-        <div className="rounded-lg border border-line bg-gradient-to-br from-white via-mint/30 to-sun/20 p-5 shadow-sm">
+        <div className="rounded-lg border border-line bg-white p-5 shadow-sm">
           <div className="flex h-full flex-col justify-between gap-6">
             <div className="flex items-start gap-3">
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-accent text-white">
@@ -38,15 +38,15 @@ export default function OverviewPage() {
             </div>
 
             <div className="grid grid-cols-3 gap-3">
-              <div className="rounded-lg border border-white/70 bg-white/75 p-3 shadow-sm">
+              <div className="rounded-lg bg-surface p-3">
                 <p className="text-xs font-medium text-muted">News</p>
                 <p className="mt-1 text-2xl font-semibold">{formatNumber(data?.news_today)}</p>
               </div>
-              <div className="rounded-lg border border-white/70 bg-white/75 p-3 shadow-sm">
+              <div className="rounded-lg bg-surface p-3">
                 <p className="text-xs font-medium text-muted">Sent</p>
                 <p className="mt-1 text-2xl font-semibold">{formatNumber(data?.sent_today)}</p>
               </div>
-              <div className="rounded-lg border border-white/70 bg-white/75 p-3 shadow-sm">
+              <div className="rounded-lg bg-surface p-3">
                 <p className="text-xs font-medium text-muted">Errors</p>
                 <p className="mt-1 text-2xl font-semibold text-danger">{formatNumber(data?.errors_today)}</p>
               </div>
@@ -72,14 +72,14 @@ export default function OverviewPage() {
           <StatusCard label="New Users Today" value={data?.new_users_today ?? 0} />
           <StatusCard label="Inactive Users" value={data?.inactive_users ?? 0} />
         </div>
-        <div className="rounded-lg border border-line bg-gradient-to-br from-white via-mint/30 to-white p-5 shadow-sm">
+        <div className="rounded-lg border border-line bg-white p-5 shadow-sm">
           <div className="flex h-full flex-col justify-between gap-5">
             <div className="flex items-center justify-between gap-3">
               <div>
                 <h3 className="text-lg font-semibold">Delivery</h3>
                 <p className="text-sm text-muted">Pengiriman hari ini.</p>
               </div>
-              <div className="rounded-lg bg-accent p-2 text-white shadow-sm">
+              <div className="rounded-lg bg-mint p-2 text-accent">
                 <Send className="h-5 w-5" />
               </div>
             </div>
@@ -89,7 +89,7 @@ export default function OverviewPage() {
             </div>
           </div>
         </div>
-        <section className="rounded-lg border border-line bg-gradient-to-br from-white via-surface to-danger/10 p-5 shadow-sm">
+        <section className="rounded-lg border border-line bg-white p-5 shadow-sm">
           <div className="mb-4 flex items-center justify-between gap-3">
             <div>
               <h3 className="text-lg font-semibold">Recent Errors</h3>
@@ -100,7 +100,7 @@ export default function OverviewPage() {
           <div className="space-y-2">
             {data?.recent_errors?.length ? (
               data.recent_errors.map((error) => (
-                <div className="rounded-lg border border-line bg-white/80 p-3 shadow-sm" key={error.id}>
+                <div className="rounded-lg border border-line p-3" key={error.id}>
                   <p className="text-sm font-semibold">{error.module}</p>
                   <p className="mt-1 line-clamp-2 text-sm text-muted">{error.error_message}</p>
                 </div>

@@ -5,7 +5,7 @@ import { formatDateTime } from "@/lib/date";
 export function UsersTable({ users, loading }: { users: TelegramUser[]; loading: boolean }) {
   return (
     <div className="overflow-hidden rounded-lg border border-line bg-white shadow-sm">
-      <table className="w-full min-w-[720px] text-left text-sm">
+      <table className="w-full min-w-180 text-left text-sm">
         <thead className="bg-surface text-xs uppercase tracking-wide text-muted">
           <tr>
             <th className="px-4 py-3">Username</th>
