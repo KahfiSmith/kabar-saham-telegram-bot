@@ -1,20 +1,28 @@
-from telegram import Update
+import logging
+
+from telegram import BotCommand, ReplyKeyboardMarkup, Update
 from telegram.ext import Application, CommandHandler, ContextTypes
 
 from app.core.config import settings
 from app.core.database import SessionLocal
-from app.repositories.article_repository import ArticleRepository
 from app.repositories.user_repository import UserRepository
-from app.workers.send_pending_news import format_article_message
 
-COMMAND_HELP_TEXT = """Command yang tersedia:
-/start - Aktifkan bot dan simpan user ke dashboard
-/help - Lihat daftar command
-/status - Cek status subscribe
-/latest - Lihat 5 berita terbaru
-/stop - Nonaktifkan subscribe"""
+BOT_COMMANDS = [
+    ("start", "Aktifkan bot dan simpan user ke dashboard"),
+    ("help", "Lihat daftar command"),
+    ("status", "Cek status subscribe"),
+    ("stop", "Nonaktifkan subscribe"),
+]
 
-WELCOME_TEXT = f"""Selamat datang di Kabar Saham Bot.
+COMMAND_HELP_TEXT = "Command yang tersedia:\n" + "\n".join(
+    f"/{command} - {description}" for command, description in BOT_COMMANDS
+)
+COMMAND_KEYBOARD = ReplyKeyboardMarkup(
+    [["/status", "/help"], ["/stop"]],
+    resize_keyboard=True,
+)
+
+WELCOME_TEXT = f"""Selamat datang di Kabar Saham.
 
 Bot ini mengirim dan menampilkan berita saham terbaru.
 
@@ -49,6 +57,7 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
     if chat_id is None or update.effective_message is None:
         return
 
+    logging.info("Received /start from chat_id=%s username=%s", chat_id, _get_username(update))
     with SessionLocal() as db:
         UserRepository(db).upsert_active_user(
             telegram_user_id=chat_id,
@@ -57,14 +66,14 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
         )
         db.commit()
 
-    await update.effective_message.reply_text(WELCOME_TEXT)
+    await update.effective_message.reply_text(WELCOME_TEXT, reply_markup=COMMAND_KEYBOARD)
 
 
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if update.effective_message is None:
         return
 
-    await update.effective_message.reply_text(COMMAND_HELP_TEXT)
+    await update.effective_message.reply_text(COMMAND_HELP_TEXT, reply_markup=COMMAND_KEYBOARD)
 
 
 async def status_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -76,25 +85,10 @@ async def status_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
         user = UserRepository(db).get_by_telegram_user_id(chat_id)
 
     if user is None:
-        await update.effective_message.reply_text("Kamu belum aktif. Ketik /start untuk mulai.")
+        await update.effective_message.reply_text("Kamu belum aktif. Ketik /start untuk mulai.", reply_markup=COMMAND_KEYBOARD)
         return
 
-    await update.effective_message.reply_text(f"Status kamu: {user.status}")
-
-
-async def latest_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    if update.effective_message is None:
-        return
-
-    with SessionLocal() as db:
-        articles = ArticleRepository(db).list(limit=5)
-
-    if not articles:
-        await update.effective_message.reply_text("Belum ada berita tersimpan. Coba lagi setelah fetch news berjalan.")
-        return
-
-    messages = [format_article_message(article) for article in articles]
-    await update.effective_message.reply_text("\n\n---\n\n".join(messages))
+    await update.effective_message.reply_text(f"Status kamu: {user.status}", reply_markup=COMMAND_KEYBOARD)
 
 
 async def stop_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -106,16 +100,29 @@ async def stop_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         UserRepository(db).mark_inactive(chat_id)
         db.commit()
 
-    await update.effective_message.reply_text("Subscribe dinonaktifkan. Ketik /start untuk aktif lagi.")
+    await update.effective_message.reply_text(
+        "Subscribe dinonaktifkan. Ketik /start untuk aktif lagi.",
+        reply_markup=COMMAND_KEYBOARD,
+    )
+
+
+async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
+    logging.exception("Telegram bot handler failed", exc_info=context.error)
+
+
+async def set_bot_commands(application: Application) -> None:
+    await application.bot.set_my_commands(
+        [BotCommand(command=command, description=description) for command, description in BOT_COMMANDS]
+    )
 
 
 def build_application() -> Application:
-    application = Application.builder().token(settings.telegram_bot_token).build()
+    application = Application.builder().token(settings.telegram_bot_token).post_init(set_bot_commands).build()
     application.add_handler(CommandHandler("start", start_command))
     application.add_handler(CommandHandler("help", help_command))
     application.add_handler(CommandHandler("status", status_command))
-    application.add_handler(CommandHandler("latest", latest_command))
     application.add_handler(CommandHandler("stop", stop_command))
+    application.add_error_handler(error_handler)
     return application
 
 
@@ -123,8 +130,9 @@ def main() -> None:
     if not _telegram_configured():
         raise RuntimeError("Set TELEGRAM_BOT_TOKEN in backend/.env before running telegram bot worker")
 
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     print("Telegram bot worker started. Press Ctrl+C to stop.")
-    build_application().run_polling(allowed_updates=Update.ALL_TYPES)
+    build_application().run_polling(allowed_updates=Update.ALL_TYPES, drop_pending_updates=True)
 
 
 if __name__ == "__main__":

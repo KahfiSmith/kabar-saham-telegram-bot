@@ -31,7 +31,7 @@ def main() -> None:
         default=settings.news_fetch_interval_minutes,
         help="How often to run fetch+send cycle.",
     )
-    parser.add_argument("--send-limit", type=int, default=10, help="Maximum articles to send per cycle.")
+    parser.add_argument("--send-limit", type=int, default=5, help="Maximum articles to send per cycle.")
     parser.add_argument("--run-immediately", action="store_true", help="Run one cycle before waiting.")
     args = parser.parse_args()
 
