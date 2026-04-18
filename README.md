@@ -533,6 +533,12 @@ Design token Tailwind seperti `accent`, `surface`, dan `line` didefinisikan di:
 frontend/app/globals.css
 ```
 
+Type declaration global frontend ada di:
+
+```text
+frontend/global.d.ts
+```
+
 Jalankan dashboard:
 
 ```bash

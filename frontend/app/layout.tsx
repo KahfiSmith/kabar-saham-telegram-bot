@@ -7,6 +7,10 @@ import { Providers } from "@/components/layout/providers";
 export const metadata: Metadata = {
   title: "Kabar Saham Bot",
   description: "Dashboard monitoring Kabar Saham Bot",
+  icons: {
+    icon: "/icon.ico",
+    shortcut: "/icon.ico",
+  },
 };
 
 export default function RootLayout({
