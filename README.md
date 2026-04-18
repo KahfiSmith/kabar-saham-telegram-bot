@@ -66,7 +66,7 @@ TELEGRAM_BOT_TOKEN=your_telegram_bot_token
 TELEGRAM_CHAT_ID=your_test_chat_id
 TELEGRAM_USE_POLLING=true
 
-NEWS_FETCH_INTERVAL_MINUTES=5
+NEWS_FETCH_INTERVAL_MINUTES=10
 ANNOUNCEMENT_CHECK_INTERVAL_MINUTES=1
 
 LOG_LEVEL=INFO
@@ -362,7 +362,44 @@ Jika sebelumnya artikel gagal dan status menjadi `failed`, reset ke `pending`:
 docker exec -it kabar-saham-postgres psql -U kabar_saham -d kabar_saham -c "UPDATE articles SET status='pending' WHERE status='failed';"
 ```
 
-## 10. Jalankan Fetch + Send Sekali Jalan
+## 10. Jalankan Telegram Bot Command Worker
+
+Worker ini membuat bot bisa menerima command dari Telegram. Saat user mengetik `/start`, user akan disimpan ke tabel `telegram_users` dan muncul di dashboard Users.
+
+Jalankan dari folder `backend`:
+
+```bash
+python -m app.workers.telegram_bot
+```
+
+Command yang tersedia:
+
+```text
+/start - Aktifkan bot dan simpan user ke dashboard
+/help - Lihat daftar command
+/status - Cek status subscribe
+/stop - Nonaktifkan subscribe
+```
+
+Balasan `/start` langsung berisi welcome message, daftar command, dan tombol cepat untuk `/status`, `/help`, dan `/stop`. Saat worker start, command menu Telegram juga diregister otomatis dari kode Python.
+
+Kalau user sudah pernah klik **Start** sebelumnya, tombol Start besar biasanya tidak muncul lagi. Ketik `/start` manual untuk menjalankan ulang command start.
+
+Catatan:
+
+- Command bot diatur di kode Python: `backend/app/workers/telegram_bot.py`.
+- Worker ini harus tetap hidup selama kamu ingin bot merespons command.
+- Worker ini tidak mengambil berita manual. Untuk deploy, berita dikirim otomatis dari scheduler setiap 10 menit dengan batas 5 artikel per cycle.
+- Untuk kirim berita dari backend ke `TELEGRAM_CHAT_ID`, tetap gunakan `send_pending_news`, `run_once`, atau scheduler.
+- UI command menu Telegram tidak perlu diatur manual lewat BotFather untuk development ini. Kode Python mendaftarkan command menu saat worker `telegram_bot` berhasil start.
+
+Cek user yang sudah `/start`:
+
+```bash
+docker exec -it kabar-saham-postgres psql -U kabar_saham -d kabar_saham -c "SELECT id, telegram_user_id, username, first_name, status FROM telegram_users ORDER BY joined_at DESC;"
+```
+
+## 11. Jalankan Fetch + Send Sekali Jalan
 
 Kalau tidak mau menjalankan fetch dan send satu per satu, pakai worker ini:
 
@@ -381,25 +418,25 @@ Worker ini akan:
 
 Ini cocok untuk manual run atau cron karena tidak hidup terus-menerus.
 
-Contoh untuk cron setiap 5 menit:
+Contoh untuk cron setiap 10 menit:
 
 ```cron
-*/5 * * * * cd "/home/kahfismith/Kahfi/Project/Web Developement/kabar-saham-telegram-bot/backend" && .venv/bin/python -m app.workers.run_once --send-limit 10 >> /tmp/kabar-saham-run.log 2>&1
+*/10 * * * * cd "/home/kahfismith/Kahfi/Project/Web Developement/kabar-saham-telegram-bot/backend" && .venv/bin/python -m app.workers.run_once --send-limit 5 >> /tmp/kabar-saham-run.log 2>&1
 ```
 
-## 11. Jalankan Scheduler Interval
+## 12. Jalankan Scheduler Interval
 
 Kalau ingin satu process yang hidup dan menjalankan fetch+send berkala:
 
 ```bash
-python -m app.workers.scheduler --run-immediately --interval-minutes 5 --send-limit 10
+python -m app.workers.scheduler --run-immediately --interval-minutes 10 --send-limit 5
 ```
 
 Artinya:
 
 - langsung jalan satu cycle saat start
-- lalu ulangi setiap 5 menit
-- maksimal kirim 10 artikel per cycle
+- lalu ulangi setiap 10 menit
+- maksimal kirim 5 artikel per cycle
 
 Stop scheduler dengan:
 
@@ -409,7 +446,7 @@ Ctrl+C
 
 Catatan: scheduler memang harus hidup terus selama kamu ingin bot otomatis berjalan. Kalau tidak ingin process hidup terus, gunakan `run_once` dengan cron.
 
-## 12. Jalankan Backend API
+## 13. Jalankan Backend API
 
 Dari folder `backend`:
 
@@ -441,7 +478,7 @@ http://127.0.0.1:8000/docs
 Endpoint penting:
 
 ```text
-GET http://127.0.0.1:8000/api/news
+GET http://127.0.0.1:8000/api/news?limit=15&offset=0
 GET http://127.0.0.1:8000/api/sources
 GET http://127.0.0.1:8000/api/errors
 GET http://127.0.0.1:8000/api/overview
@@ -450,16 +487,27 @@ GET http://127.0.0.1:8000/api/overview
 Get data berita dari terminal:
 
 ```bash
-curl http://127.0.0.1:8000/api/news
+curl "http://127.0.0.1:8000/api/news?limit=15&offset=0"
 ```
 
-Kalau hasilnya `[]`, isi artikel dulu:
+Response `/api/news` berbentuk paginated:
+
+```json
+{
+  "items": [],
+  "total": 0,
+  "limit": 15,
+  "offset": 0
+}
+```
+
+Kalau `items` kosong, isi artikel dulu:
 
 ```bash
 python -m app.workers.fetch_news
 ```
 
-## 13. Jalankan Frontend Dashboard
+## 14. Jalankan Frontend Dashboard
 
 Buka terminal baru, masuk ke folder frontend:
 
@@ -471,6 +519,18 @@ Install dependency jika belum:
 
 ```bash
 npm install
+```
+
+Frontend memakai Tailwind CSS 4. Konfigurasi PostCSS ada di:
+
+```text
+frontend/postcss.config.js
+```
+
+Design token Tailwind seperti `accent`, `surface`, dan `line` didefinisikan di:
+
+```text
+frontend/app/globals.css
 ```
 
 Jalankan dashboard:
@@ -493,7 +553,29 @@ http://localhost:3000/settings
 http://localhost:3000/errors
 ```
 
-## 14. Workflow Harian Local Development
+Halaman `http://localhost:3000/news` memakai pagination 15 baris per halaman.
+
+Tanggal di dashboard diformat dengan timezone `Asia/Jakarta`, contoh:
+
+```text
+18 Apr 2026, 22:30
+```
+
+Dashboard memakai aksen gradient ringan dari theme Tailwind untuk membedakan wadah utama dan metric cards tanpa mengubah flow data.
+
+Tab browser frontend memakai favicon dari:
+
+```text
+frontend/app/icon.ico
+```
+
+Logo sidebar frontend memakai asset:
+
+```text
+frontend/public/brand/kabar-saham.svg
+```
+
+## 15. Workflow Harian Local Development
 
 Urutan umum saat development:
 
@@ -516,7 +598,15 @@ cd "/home/kahfismith/Kahfi/Project/Web Developement/kabar-saham-telegram-bot/fro
 npm run dev
 ```
 
-## 15. Checks
+Telegram bot command worker di terminal lain:
+
+```bash
+cd "/home/kahfismith/Kahfi/Project/Web Developement/kabar-saham-telegram-bot/backend"
+source .venv/bin/activate
+python -m app.workers.telegram_bot
+```
+
+## 16. Checks
 
 Backend tests:
 
@@ -535,7 +625,7 @@ npm run lint
 npm run build
 ```
 
-## 16. Troubleshooting
+## 17. Troubleshooting
 
 ### `GET /` 404 di log backend
 
@@ -664,7 +754,7 @@ Jika semua `failed`, reset untuk testing:
 docker exec -it kabar-saham-postgres psql -U kabar_saham -d kabar_saham -c "UPDATE articles SET status='pending' WHERE status='failed';"
 ```
 
-## 17. Catatan Production
+## 18. Catatan Production
 
 Database project ini sudah diarahkan ke PostgreSQL. Untuk production nanti, tambahkan:
 

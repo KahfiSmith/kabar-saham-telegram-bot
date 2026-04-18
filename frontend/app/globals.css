@@ -1,6 +1,16 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+
+@theme {
+  --color-surface: #f3f6f8;
+  --color-ink: #111827;
+  --color-muted: #667085;
+  --color-line: #d8e0e5;
+  --color-accent: #0f7b6c;
+  --color-mint: #d9f2ea;
+  --color-sun: #f5b84b;
+  --color-warning: #a16207;
+  --color-danger: #c24141;
+}
 
 :root {
   color: #111827;
