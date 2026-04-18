@@ -49,11 +49,13 @@ STOCK_TICKERS = {
     "bull",
     "buva",
     "cuan",
+    "data",
     "dewa",
     "dssa",
     "emtk",
     "enrg",
     "icbp",
+    "impc",
     "indf",
     "inet",
     "inkp",
@@ -68,7 +70,6 @@ STOCK_TICKERS = {
     "simp",
     "tpia",
     "vktr",
-    "zata",
 }
 
 
