@@ -22,12 +22,23 @@ class AnnouncementRepository:
         self.db.refresh(announcement)
         return announcement
 
-    def mark_sent(self, announcement_id: int) -> Announcement:
+    def get(self, announcement_id: int) -> Announcement:
         announcement = self.db.get(Announcement, announcement_id)
         if announcement is None:
             raise HTTPException(status_code=404, detail="Announcement not found")
+        return announcement
+
+    def mark_sent(self, announcement_id: int) -> Announcement:
+        announcement = self.get(announcement_id)
         announcement.status = "sent"
         announcement.sent_at = datetime.now(UTC)
+        self.db.commit()
+        self.db.refresh(announcement)
+        return announcement
+
+    def mark_failed(self, announcement_id: int) -> Announcement:
+        announcement = self.get(announcement_id)
+        announcement.status = "failed"
         self.db.commit()
         self.db.refresh(announcement)
         return announcement

@@ -15,14 +15,17 @@ class SourceRepository:
     def list(self) -> list[Source]:
         return list(self.db.scalars(select(Source).order_by(Source.name.asc())).all())
 
-    def list_active_rss(self) -> list[Source]:
+    def list_active_collectable(self) -> list[Source]:
         return list(
             self.db.scalars(
                 select(Source)
-                .where(Source.is_active.is_(True), Source.type == "rss")
+                .where(Source.is_active.is_(True), Source.type.in_(["rss", "scraper"]))
                 .order_by(Source.name.asc())
             ).all()
         )
+
+    def list_active_rss(self) -> list[Source]:
+        return self.list_active_collectable()
 
     def get_by_url(self, url: str) -> Source | None:
         return self.db.scalar(select(Source).where(Source.url == url).limit(1))
