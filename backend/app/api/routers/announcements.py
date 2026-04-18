@@ -19,5 +19,5 @@ async def create_announcement(payload: AnnouncementCreate, db: Session = Depends
 
 
 @router.post("/{announcement_id}/send", response_model=AnnouncementRead)
-async def mark_announcement_sent(announcement_id: int, db: Session = Depends(get_db)) -> AnnouncementRead:
-    return AnnouncementService(db).mark_sent(announcement_id)
+async def send_announcement(announcement_id: int, db: Session = Depends(get_db)) -> AnnouncementRead:
+    return await AnnouncementService(db).send_announcement(announcement_id)

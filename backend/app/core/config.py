@@ -10,7 +10,7 @@ class Settings(BaseSettings):
     app_debug: bool = True
     api_v1_prefix: str = "/api"
 
-    database_url: str = "sqlite:///./kabar_saham.db"
+    database_url: str = "postgresql+psycopg://kabar_saham:kahfismith@localhost:5432/kabar_saham"
 
     telegram_bot_token: str = "your_telegram_bot_token"
     telegram_chat_id: str = "your_test_chat_id"
