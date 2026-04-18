@@ -4,17 +4,21 @@ from sqlalchemy.pool import StaticPool
 
 from app.core.database import Base
 from app.repositories.user_repository import UserRepository
-from app.workers.telegram_bot import COMMAND_HELP_TEXT, WELCOME_TEXT
+from app.workers.telegram_bot import BOT_COMMANDS, COMMAND_HELP_TEXT, WELCOME_TEXT
 
 
 def test_welcome_message_lists_available_commands() -> None:
-    assert "Selamat datang di Kabar Saham Bot." in WELCOME_TEXT
+    assert "Selamat datang di Kabar Saham." in WELCOME_TEXT
     assert "/start" in WELCOME_TEXT
     assert "/help" in WELCOME_TEXT
     assert "/status" in WELCOME_TEXT
-    assert "/latest" in WELCOME_TEXT
     assert "/stop" in WELCOME_TEXT
     assert COMMAND_HELP_TEXT in WELCOME_TEXT
+
+
+def test_bot_commands_are_used_in_help_text() -> None:
+    for command, description in BOT_COMMANDS:
+        assert f"/{command} - {description}" in COMMAND_HELP_TEXT
 
 
 def test_user_repository_upserts_active_user() -> None:
