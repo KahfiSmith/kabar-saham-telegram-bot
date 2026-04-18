@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     telegram_chat_id: str = "your_test_chat_id"
     telegram_use_polling: bool = True
 
-    news_fetch_interval_minutes: int = Field(default=5, ge=1)
+    news_fetch_interval_minutes: int = Field(default=10, ge=1)
     announcement_check_interval_minutes: int = Field(default=1, ge=1)
 
     log_level: str = "INFO"

@@ -14,3 +14,10 @@ class ArticleRead(BaseModel):
     status: str
 
     model_config = {"from_attributes": True}
+
+
+class ArticlePageRead(BaseModel):
+    items: list[ArticleRead]
+    total: int
+    limit: int
+    offset: int

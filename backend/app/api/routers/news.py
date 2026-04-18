@@ -1,16 +1,20 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db
-from app.schemas.article import ArticleRead
+from app.schemas.article import ArticlePageRead, ArticleRead
 from app.services.article_service import ArticleService
 
 router = APIRouter(prefix="/news", tags=["news"])
 
 
-@router.get("", response_model=list[ArticleRead])
-async def list_news(db: Session = Depends(get_db)) -> list[ArticleRead]:
-    return ArticleService(db).list_articles()
+@router.get("", response_model=ArticlePageRead)
+async def list_news(
+    limit: int = Query(default=15, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db),
+) -> ArticlePageRead:
+    return ArticleService(db).list_articles_page(limit=limit, offset=offset)
 
 
 @router.get("/{article_id}", response_model=ArticleRead)
