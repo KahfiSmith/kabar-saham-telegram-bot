@@ -1,5 +1,6 @@
 import type { Announcement } from "@/types/announcement";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { useSendAnnouncement } from "@/hooks/use-announcements";
 
 export function AnnouncementsTable({
   announcements,
@@ -8,6 +9,8 @@ export function AnnouncementsTable({
   announcements: Announcement[];
   loading: boolean;
 }) {
+  const sendAnnouncement = useSendAnnouncement();
+
   return (
     <div className="overflow-hidden rounded-lg border border-line bg-white shadow-sm">
       <table className="w-full min-w-[720px] text-left text-sm">
@@ -17,12 +20,13 @@ export function AnnouncementsTable({
             <th className="px-4 py-3">Type</th>
             <th className="px-4 py-3">Status</th>
             <th className="px-4 py-3">Sent At</th>
+            <th className="px-4 py-3">Action</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-line">
           {loading || announcements.length === 0 ? (
             <tr>
-              <td className="px-4 py-4 text-muted" colSpan={4}>
+              <td className="px-4 py-4 text-muted" colSpan={5}>
                 {loading ? "Loading announcements..." : "Belum ada announcement."}
               </td>
             </tr>
@@ -35,6 +39,20 @@ export function AnnouncementsTable({
                   <StatusBadge status={announcement.status} />
                 </td>
                 <td className="px-4 py-3 text-muted">{announcement.sent_at ?? "-"}</td>
+                <td className="px-4 py-3">
+                  {announcement.status === "sent" ? (
+                    <span className="text-sm text-muted">Sent</span>
+                  ) : (
+                    <button
+                      className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60"
+                      disabled={sendAnnouncement.isPending}
+                      onClick={() => sendAnnouncement.mutate(announcement.id)}
+                      type="button"
+                    >
+                      Send
+                    </button>
+                  )}
+                </td>
               </tr>
             ))
           )}
