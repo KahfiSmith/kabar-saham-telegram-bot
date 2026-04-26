@@ -61,6 +61,7 @@ heroku config:set TELEGRAM_BOT_TOKEN=token_bot_kamu -a kabar-saham-api
 heroku config:set TELEGRAM_CHAT_ID=chat_id_kamu -a kabar-saham-api
 heroku config:set NEWS_FETCH_INTERVAL_MINUTES=10 -a kabar-saham-api
 heroku config:set NEWS_RETENTION_DAYS=7 -a kabar-saham-api
+heroku config:set FRONTEND_ORIGINS=http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001 -a kabar-saham-api
 heroku config:set APP_BASE_URL=https://kabar-saham-api-5112a53f8769.herokuapp.com -a kabar-saham-api
 heroku config:set TELEGRAM_WEBHOOK_SECRET=secret_random_kamu -a kabar-saham-api
 ```
@@ -149,6 +150,7 @@ APP_NAME=Kabar Saham Bot
 APP_ENV=development
 APP_DEBUG=true
 API_V1_PREFIX=/api
+FRONTEND_ORIGINS=http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001
 
 DATABASE_URL=postgresql+psycopg://kabar_saham:kahfismith@localhost:5432/kabar_saham
 

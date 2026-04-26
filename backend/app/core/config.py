@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     app_env: str = "development"
     app_debug: bool = True
     api_v1_prefix: str = "/api"
+    frontend_origins: str = "http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001"
 
     database_url: str = "postgresql+psycopg://kabar_saham:kahfismith@localhost:5432/kabar_saham"
 
