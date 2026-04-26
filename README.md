@@ -495,7 +495,7 @@ Command yang tersedia:
 /stop - Nonaktifkan subscribe
 ```
 
-Balasan `/start` langsung berisi welcome message, daftar command, dan tombol cepat untuk `/status`, `/help`, dan `/stop`. Saat worker start, command menu Telegram juga diregister otomatis dari kode Python.
+Balasan `/start` langsung berisi welcome message, penjelasan fungsi bot, disclaimer bahwa informasi bukan rekomendasi beli/jual, daftar command, dan tombol cepat untuk `/status`, `/help`, dan `/stop`. Saat worker start atau webhook diregister, command menu Telegram juga diregister otomatis dari kode Python.
 
 Kalau user sudah pernah klik **Start** sebelumnya, tombol Start besar biasanya tidak muncul lagi. Ketik `/start` manual untuk menjalankan ulang command start.
 

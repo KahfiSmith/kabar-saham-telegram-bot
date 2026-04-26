@@ -24,7 +24,13 @@ COMMAND_KEYBOARD = ReplyKeyboardMarkup(
 
 WELCOME_TEXT = f"""Selamat datang di Kabar Saham.
 
-Bot ini mengirim dan menampilkan berita saham terbaru.
+Bot ini membantu memantau berita saham dan pasar modal dari beberapa sumber publik. Saat ada artikel baru yang lolos filter saham, bot dapat mengirim ringkasan dan link berita ke chat ini.
+
+Catatan penting:
+- Informasi yang dikirim adalah berita dan pengumuman, bukan rekomendasi beli/jual.
+- Data bisa terlambat, berubah, atau tidak lengkap karena mengikuti sumber berita.
+- Selalu cek sumber asli sebelum mengambil keputusan investasi.
+- Kamu bisa nonaktifkan bot kapan saja dengan /stop.
 
 {COMMAND_HELP_TEXT}"""
 
