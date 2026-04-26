@@ -7,7 +7,6 @@ import { z } from "zod";
 import { useCreateAnnouncement, useSendAnnouncement } from "@/hooks/use-announcements";
 
 const schema = z.object({
-  title: z.string().min(1),
   message: z.string().min(1),
   type: z.string().min(1),
 });
@@ -19,7 +18,7 @@ export function AnnouncementForm() {
   const sendAnnouncement = useSendAnnouncement();
   const { register, handleSubmit, reset } = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { title: "", message: "", type: "info" },
+    defaultValues: { message: "", type: "info" },
   });
 
   async function onSaveDraft(values: FormValues) {
@@ -37,18 +36,12 @@ export function AnnouncementForm() {
 
   return (
     <form className="grid gap-4 rounded-lg border border-line bg-white p-5 shadow-sm" onSubmit={handleSubmit(onSaveDraft)}>
-      <div className="grid gap-4 md:grid-cols-2">
-        <label className="grid gap-2 text-sm font-medium">
-          Title
-          <input className="rounded-lg border border-line bg-surface px-3 py-2 outline-none focus:border-accent" {...register("title")} />
-        </label>
-        <label className="grid gap-2 text-sm font-medium">
-          Type
-          <input className="rounded-lg border border-line bg-surface px-3 py-2 outline-none focus:border-accent" {...register("type")} />
-        </label>
-      </div>
       <label className="grid gap-2 text-sm font-medium">
-        Message
+        Type
+        <input className="rounded-lg border border-line bg-surface px-3 py-2 outline-none focus:border-accent" {...register("type")} />
+      </label>
+      <label className="grid gap-2 text-sm font-medium">
+        Description
         <textarea className="min-h-28 rounded-lg border border-line bg-surface px-3 py-2 outline-none focus:border-accent" {...register("message")} />
       </label>
       {(createAnnouncement.error || sendAnnouncement.error) && (

@@ -4,7 +4,6 @@ import { api } from "@/lib/api";
 import type { Announcement } from "@/types/announcement";
 
 type AnnouncementPayload = {
-  title: string;
   message: string;
   type: string;
 };

@@ -1,6 +1,5 @@
 export type Announcement = {
   id: number;
-  title: string;
   message: string;
   type: string;
   status: string;
