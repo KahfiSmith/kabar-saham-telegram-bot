@@ -464,7 +464,7 @@ python -m app.workers.telegram_bot
 Command yang tersedia:
 
 ```text
-/start - Aktifkan bot dan simpan user ke dashboard
+/start - Aktifkan bot
 /help - Lihat daftar command
 /status - Cek status subscribe
 /stop - Nonaktifkan subscribe

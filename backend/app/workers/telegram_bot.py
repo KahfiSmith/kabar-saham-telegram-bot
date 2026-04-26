@@ -8,7 +8,7 @@ from app.core.database import SessionLocal
 from app.repositories.user_repository import UserRepository
 
 BOT_COMMANDS = [
-    ("start", "Aktifkan bot dan simpan user ke dashboard"),
+    ("start", "Aktifkan bot"),
     ("help", "Lihat daftar command"),
     ("status", "Cek status subscribe"),
     ("stop", "Nonaktifkan subscribe"),
