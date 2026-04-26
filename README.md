@@ -60,6 +60,7 @@ Set config vars:
 heroku config:set TELEGRAM_BOT_TOKEN=token_bot_kamu -a kabar-saham-api
 heroku config:set TELEGRAM_CHAT_ID=chat_id_kamu -a kabar-saham-api
 heroku config:set NEWS_FETCH_INTERVAL_MINUTES=10 -a kabar-saham-api
+heroku config:set NEWS_RETENTION_DAYS=7 -a kabar-saham-api
 heroku config:set APP_BASE_URL=https://kabar-saham-api-5112a53f8769.herokuapp.com -a kabar-saham-api
 heroku config:set TELEGRAM_WEBHOOK_SECRET=secret_random_kamu -a kabar-saham-api
 ```
@@ -157,6 +158,7 @@ TELEGRAM_USE_POLLING=true
 TELEGRAM_WEBHOOK_SECRET=change_this_to_a_random_secret
 
 NEWS_FETCH_INTERVAL_MINUTES=10
+NEWS_RETENTION_DAYS=7
 ANNOUNCEMENT_CHECK_INTERVAL_MINUTES=1
 APP_BASE_URL=http://localhost:8000
 
@@ -322,7 +324,13 @@ Cek artikel:
 docker exec -it kabar-saham-postgres psql -U kabar_saham -d kabar_saham -c "SELECT id, title, source, status FROM articles LIMIT 10;"
 ```
 
-Artikel news akan terus tersimpan selama belum ada retention cleanup. Untuk awal ini sengaja tidak auto-delete agar data monitoring tidak hilang diam-diam. Kalau data sudah mulai besar, tambahkan cleanup terjadwal, misalnya hapus artikel yang lebih lama dari 30 atau 60 hari.
+Artikel news otomatis dibersihkan oleh `run_once` berdasarkan `NEWS_RETENTION_DAYS`. Default project ini menyimpan artikel selama 7 hari, lalu menghapus artikel lama berdasarkan `collected_at`.
+
+Cleanup manual:
+
+```bash
+python -m app.workers.cleanup_old_news --retention-days 7
+```
 
 Cek error log:
 
@@ -518,7 +526,8 @@ Worker ini akan:
 3. simpan artikel baru
 4. dedupe by URL
 5. kirim pending news ke Telegram sesuai `--send-limit`
-6. keluar setelah selesai
+6. hapus artikel lama sesuai `NEWS_RETENTION_DAYS`
+7. keluar setelah selesai
 
 Ini cocok untuk manual run atau cron karena tidak hidup terus-menerus.
 

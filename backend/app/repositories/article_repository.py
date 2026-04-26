@@ -1,7 +1,7 @@
 from datetime import datetime
 
 from fastapi import HTTPException
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.collectors.base import CollectedArticle
@@ -71,3 +71,7 @@ class ArticleRepository:
         article.status = status
         self.db.flush()
         return article
+
+    def delete_collected_before(self, cutoff: datetime) -> int:
+        result = self.db.execute(delete(Article).where(Article.collected_at < cutoff))
+        return result.rowcount or 0

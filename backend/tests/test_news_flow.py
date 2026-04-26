@@ -198,6 +198,36 @@ def test_send_pending_articles_only_sends_recent_articles_newest_first(db_sessio
     assert sent_messages == [("Newest market update\n\nhttps://example.com/newest-market-update", "12345")]
 
 
+def test_article_repository_deletes_old_collected_articles(db_session):
+    now = datetime.now(UTC)
+    old_article = Article(
+        title="Old market update",
+        url="https://example.com/old-collected-market-update",
+        source="Example RSS",
+        collected_at=now - timedelta(days=8),
+        status="sent",
+    )
+    recent_article = Article(
+        title="Recent market update",
+        url="https://example.com/recent-collected-market-update",
+        source="Example RSS",
+        collected_at=now - timedelta(days=2),
+        status="sent",
+    )
+    db_session.add_all([old_article, recent_article])
+    db_session.commit()
+
+    from app.repositories.article_repository import ArticleRepository
+
+    deleted = ArticleRepository(db_session).delete_collected_before(now - timedelta(days=7))
+    db_session.commit()
+
+    remaining_urls = {article.url for article in db_session.scalars(select(Article)).all()}
+
+    assert deleted == 1
+    assert remaining_urls == {"https://example.com/recent-collected-market-update"}
+
+
 def test_rss_collector_removes_image_html_from_summary(monkeypatch):
     from app.collectors.rss_collector import RSSCollector
 

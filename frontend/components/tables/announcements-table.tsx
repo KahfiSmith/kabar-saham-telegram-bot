@@ -16,20 +16,21 @@ export function AnnouncementsTable({
   const deleteAnnouncement = useDeleteAnnouncement();
   const busy = sendAnnouncement.isPending || deleteAnnouncement.isPending;
   const [notice, setNotice] = useState<string | null>(null);
+  const [selectedAnnouncement, setSelectedAnnouncement] = useState<Announcement | null>(null);
 
-  function handleDelete(announcementId: number) {
-    const confirmed = window.confirm("Hapus announcement ini?");
-    if (!confirmed) {
+  function handleDelete() {
+    if (selectedAnnouncement === null) {
       return;
     }
 
     setNotice(null);
-    deleteAnnouncement.mutate(announcementId, {
+    deleteAnnouncement.mutate(selectedAnnouncement.id, {
       onError: () => {
         setNotice("Gagal menghapus announcement. Pastikan backend sudah dideploy ulang.");
       },
       onSuccess: () => {
         setNotice("Announcement berhasil dihapus.");
+        setSelectedAnnouncement(null);
       },
     });
   }
@@ -83,12 +84,12 @@ export function AnnouncementsTable({
                         </button>
                       )}
                       <button
-                        className="rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-semibold text-danger disabled:opacity-60"
-                        disabled={busy}
-                        onClick={() => handleDelete(announcement.id)}
-                        type="button"
-                      >
-                        Delete
+                      className="rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-semibold text-danger disabled:opacity-60"
+                      disabled={busy}
+                      onClick={() => setSelectedAnnouncement(announcement)}
+                      type="button"
+                    >
+                      Delete
                       </button>
                     </div>
                   </td>
@@ -98,6 +99,40 @@ export function AnnouncementsTable({
           </tbody>
         </table>
       </div>
+      {selectedAnnouncement && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/30 px-4">
+          <div className="w-full max-w-md rounded-lg border border-line bg-white p-5 shadow-xl">
+            <div className="grid gap-2">
+              <p className="text-lg font-semibold text-ink">Delete announcement?</p>
+              <p className="text-sm text-muted">
+                Announcement ini akan dihapus dari history dashboard. Aksi ini tidak menghapus pesan yang sudah terkirim ke Telegram.
+              </p>
+              <div className="rounded-lg bg-surface px-3 py-2 text-sm text-muted">
+                <span className="font-semibold text-ink">{selectedAnnouncement.type}</span>
+                <p className="mt-1 max-h-20 overflow-hidden">{selectedAnnouncement.message}</p>
+              </div>
+            </div>
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
+              <button
+                className="rounded-lg border border-line bg-white px-4 py-2 text-sm font-semibold text-ink disabled:opacity-60"
+                disabled={deleteAnnouncement.isPending}
+                onClick={() => setSelectedAnnouncement(null)}
+                type="button"
+              >
+                Cancel
+              </button>
+              <button
+                className="rounded-lg bg-danger px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+                disabled={deleteAnnouncement.isPending}
+                onClick={handleDelete}
+                type="button"
+              >
+                {deleteAnnouncement.isPending ? "Deleting..." : "Delete"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

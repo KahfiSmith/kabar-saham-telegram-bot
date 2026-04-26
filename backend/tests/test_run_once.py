@@ -27,6 +27,13 @@ async def test_run_once_fetches_then_sends(monkeypatch) -> None:
             "skipped": 0,
         }
 
+    def fake_cleanup_old_articles(db):
+        calls.append("cleanup")
+        return {
+            "retention_days": 7,
+            "deleted": 2,
+        }
+
     class FakeSession:
         def __enter__(self):
             return self
@@ -34,12 +41,17 @@ async def test_run_once_fetches_then_sends(monkeypatch) -> None:
         def __exit__(self, exc_type, exc, traceback):
             return None
 
+        def commit(self):
+            calls.append("commit")
+
     monkeypatch.setattr(run_once_worker, "SessionLocal", FakeSession)
     monkeypatch.setattr(run_once_worker, "fetch_news_from_sources", fake_fetch_news_from_sources)
     monkeypatch.setattr(run_once_worker, "send_pending_articles", fake_send_pending_articles)
+    monkeypatch.setattr(run_once_worker, "cleanup_old_articles", fake_cleanup_old_articles)
 
     result = await run_once_worker.run_once(send_limit=5)
 
-    assert calls == ["fetch", "send:5"]
+    assert calls == ["fetch", "send:5", "cleanup", "commit"]
     assert result["fetch"]["inserted"] == 1
     assert result["send"]["sent"] == 1
+    assert result["cleanup"]["deleted"] == 2
