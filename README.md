@@ -52,6 +52,8 @@ Tambahkan Postgres:
 heroku addons:create heroku-postgresql:essential-0 -a kabar-saham-api
 ```
 
+Heroku akan membuat `DATABASE_URL` otomatis. Backend sudah menyesuaikan format URL Heroku `postgres://` ke driver SQLAlchemy `postgresql+psycopg://`, jadi tidak perlu mengubah `DATABASE_URL` manual.
+
 Set config vars:
 
 ```bash
