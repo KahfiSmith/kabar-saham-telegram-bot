@@ -60,6 +60,8 @@ Set config vars:
 heroku config:set TELEGRAM_BOT_TOKEN=token_bot_kamu -a kabar-saham-api
 heroku config:set TELEGRAM_CHAT_ID=chat_id_kamu -a kabar-saham-api
 heroku config:set NEWS_FETCH_INTERVAL_MINUTES=10 -a kabar-saham-api
+heroku config:set APP_BASE_URL=https://kabar-saham-api-5112a53f8769.herokuapp.com -a kabar-saham-api
+heroku config:set TELEGRAM_WEBHOOK_SECRET=secret_random_kamu -a kabar-saham-api
 ```
 
 Deploy folder backend saja dari root repo:
@@ -73,6 +75,7 @@ Setelah deploy, jalankan migration dan seed:
 ```bash
 heroku run "alembic upgrade head" -a kabar-saham-api
 heroku run "python -m app.workers.seed_sources" -a kabar-saham-api
+heroku run "python -m app.workers.set_telegram_webhook" -a kabar-saham-api
 ```
 
 Test API:
@@ -90,6 +93,14 @@ heroku run "python -m app.workers.run_once --send-limit 5" -a kabar-saham-api
 ```
 
 Telegram sender hanya mengirim artikel `pending` dengan `published_at` dalam 24 jam terakhir, diurutkan dari `published_at` terbaru. Artikel pending yang lebih lama atau tidak punya `published_at` akan ditandai `skipped` saat sender berjalan.
+
+Telegram command seperti `/start`, `/help`, `/status`, dan `/stop` diproses lewat webhook FastAPI:
+
+```text
+/api/telegram/webhook/{TELEGRAM_WEBHOOK_SECRET}
+```
+
+Setelah `set_telegram_webhook` berhasil, user Telegram lain bisa mengetik `/start` tanpa menjalankan worker polling 24 jam.
 
 Untuk update backend berikutnya, commit perubahan lalu deploy ulang:
 
@@ -143,9 +154,11 @@ DATABASE_URL=postgresql+psycopg://kabar_saham:kahfismith@localhost:5432/kabar_sa
 TELEGRAM_BOT_TOKEN=your_telegram_bot_token
 TELEGRAM_CHAT_ID=your_test_chat_id
 TELEGRAM_USE_POLLING=true
+TELEGRAM_WEBHOOK_SECRET=change_this_to_a_random_secret
 
 NEWS_FETCH_INTERVAL_MINUTES=10
 ANNOUNCEMENT_CHECK_INTERVAL_MINUTES=1
+APP_BASE_URL=http://localhost:8000
 
 LOG_LEVEL=INFO
 ```
@@ -218,7 +231,7 @@ telegram_users
 announcements
 ```
 
-Data `announcements` hanya memakai `type`, `message`, `status`, `created_at`, dan `sent_at`. Form dashboard tidak memakai field title.
+Data `announcements` hanya memakai `type`, `message`, `status`, `created_at`, dan `sent_at`. Form dashboard tidak memakai field title. Announcement history bisa dihapus manual dari dashboard lewat tombol `Delete`.
 
 Urutan first run database:
 
@@ -308,6 +321,8 @@ Cek artikel:
 ```bash
 docker exec -it kabar-saham-postgres psql -U kabar_saham -d kabar_saham -c "SELECT id, title, source, status FROM articles LIMIT 10;"
 ```
+
+Artikel news akan terus tersimpan selama belum ada retention cleanup. Untuk awal ini sengaja tidak auto-delete agar data monitoring tidak hilang diam-diam. Kalau data sudah mulai besar, tambahkan cleanup terjadwal, misalnya hapus artikel yang lebih lama dari 30 atau 60 hari.
 
 Cek error log:
 

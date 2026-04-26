@@ -30,6 +30,14 @@ def test_create_announcement_starts_as_draft(db_session) -> None:
     assert announcement.sent_at is None
 
 
+def test_delete_announcement_removes_row(db_session) -> None:
+    announcement = AnnouncementRepository(db_session).create(AnnouncementCreate(message="IHSG update", type="info"))
+
+    AnnouncementService(db_session).delete_announcement(announcement.id)
+
+    assert db_session.get(Announcement, announcement.id) is None
+
+
 @pytest.mark.asyncio
 async def test_send_announcement_marks_sent(db_session, monkeypatch) -> None:
     announcement = AnnouncementRepository(db_session).create(AnnouncementCreate(message="IHSG update", type="info"))

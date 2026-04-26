@@ -46,3 +46,16 @@ export function useSendAnnouncement() {
     },
   });
 }
+
+export function useDeleteAnnouncement() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (announcementId: number) => {
+      await api.delete(`/announcements/${announcementId}`);
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["announcements"] });
+    },
+  });
+}

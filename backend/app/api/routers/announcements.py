@@ -21,3 +21,8 @@ async def create_announcement(payload: AnnouncementCreate, db: Session = Depends
 @router.post("/{announcement_id}/send", response_model=AnnouncementRead)
 async def send_announcement(announcement_id: int, db: Session = Depends(get_db)) -> AnnouncementRead:
     return await AnnouncementService(db).send_announcement(announcement_id)
+
+
+@router.delete("/{announcement_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_announcement(announcement_id: int, db: Session = Depends(get_db)) -> None:
+    AnnouncementService(db).delete_announcement(announcement_id)

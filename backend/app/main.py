@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routers import announcements, errors, news, overview, settings as source_settings, users
+from app.api.routers import announcements, errors, news, overview, settings as source_settings, telegram, users
 from app.core.config import settings
 
 app = FastAPI(title=settings.app_name, debug=settings.app_debug)
@@ -20,6 +20,7 @@ app.include_router(news.router, prefix=settings.api_v1_prefix)
 app.include_router(errors.router, prefix=settings.api_v1_prefix)
 app.include_router(announcements.router, prefix=settings.api_v1_prefix)
 app.include_router(source_settings.router, prefix=settings.api_v1_prefix)
+app.include_router(telegram.router, prefix=settings.api_v1_prefix)
 
 
 @app.get("/health")

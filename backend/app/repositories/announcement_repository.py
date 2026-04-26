@@ -42,3 +42,8 @@ class AnnouncementRepository:
         self.db.commit()
         self.db.refresh(announcement)
         return announcement
+
+    def delete(self, announcement_id: int) -> None:
+        announcement = self.get(announcement_id)
+        self.db.delete(announcement)
+        self.db.commit()

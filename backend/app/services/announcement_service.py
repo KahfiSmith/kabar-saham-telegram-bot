@@ -20,6 +20,9 @@ class AnnouncementService:
     def mark_sent(self, announcement_id: int):
         return self.repository.mark_sent(announcement_id)
 
+    def delete_announcement(self, announcement_id: int) -> None:
+        self.repository.delete(announcement_id)
+
     async def send_announcement(self, announcement_id: int):
         announcement = self.repository.get(announcement_id)
         text = announcement.message

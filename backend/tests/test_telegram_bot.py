@@ -1,9 +1,11 @@
+import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.core.database import Base
 from app.repositories.user_repository import UserRepository
+from app.services.telegram_webhook_service import handle_telegram_webhook_update
 from app.workers.telegram_bot import BOT_COMMANDS, COMMAND_HELP_TEXT, WELCOME_TEXT
 
 
@@ -65,3 +67,36 @@ def test_user_repository_marks_user_inactive() -> None:
 
         assert user is not None
         assert user.status == "inactive"
+
+
+@pytest.mark.asyncio
+async def test_telegram_webhook_start_saves_user_and_replies() -> None:
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    Session = sessionmaker(bind=engine)
+    sent_messages: list[tuple[int, str]] = []
+
+    async def fake_sender(chat_id, text, reply_markup):
+        sent_messages.append((chat_id, text))
+
+    update = {
+        "message": {
+            "chat": {"id": 456},
+            "from": {"username": "newuser", "first_name": "New"},
+            "text": "/start",
+        }
+    }
+
+    with Session() as db:
+        handled = await handle_telegram_webhook_update(update, UserRepository(db), fake_sender)
+        user = UserRepository(db).get_by_telegram_user_id(456)
+
+    assert handled is True
+    assert user is not None
+    assert user.status == "active"
+    assert user.username == "newuser"
+    assert sent_messages == [(456, WELCOME_TEXT)]
