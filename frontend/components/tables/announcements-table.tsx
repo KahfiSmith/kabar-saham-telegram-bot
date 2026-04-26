@@ -43,7 +43,7 @@ export function AnnouncementsTable({
         </p>
       )}
       <div className="overflow-hidden rounded-lg border border-line bg-white shadow-sm">
-        <table className="w-full min-w-[720px] text-left text-sm">
+        <table className="w-full min-w-180 text-left text-sm">
           <thead className="bg-surface text-xs uppercase tracking-wide text-muted">
             <tr>
               <th className="px-4 py-3">Type</th>
@@ -64,16 +64,14 @@ export function AnnouncementsTable({
               announcements.map((announcement) => (
                 <tr className="transition hover:bg-surface/70" key={announcement.id}>
                   <td className="px-4 py-3">{announcement.type}</td>
-                  <td className="max-w-[420px] px-4 py-3 font-medium">{announcement.message}</td>
+                  <td className="max-w-105 px-4 py-3 font-medium">{announcement.message}</td>
                   <td className="px-4 py-3">
                     <StatusBadge status={announcement.status} />
                   </td>
                   <td className="px-4 py-3 text-muted">{formatDateTime(announcement.sent_at)}</td>
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap gap-2">
-                      {announcement.status === "sent" ? (
-                        <span className="text-sm text-muted">Sent</span>
-                      ) : (
+                      {announcement.status !== "sent" && (
                         <button
                           className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60"
                           disabled={busy}
@@ -84,12 +82,12 @@ export function AnnouncementsTable({
                         </button>
                       )}
                       <button
-                      className="rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-semibold text-danger disabled:opacity-60"
-                      disabled={busy}
-                      onClick={() => setSelectedAnnouncement(announcement)}
-                      type="button"
-                    >
-                      Delete
+                        className="rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-semibold text-danger disabled:opacity-60"
+                        disabled={busy}
+                        onClick={() => setSelectedAnnouncement(announcement)}
+                        type="button"
+                      >
+                        Delete
                       </button>
                     </div>
                   </td>

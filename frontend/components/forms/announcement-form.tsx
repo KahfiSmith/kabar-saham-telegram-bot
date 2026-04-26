@@ -1,6 +1,8 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { isAxiosError } from "axios";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
@@ -16,20 +18,45 @@ type FormValues = z.infer<typeof schema>;
 export function AnnouncementForm() {
   const createAnnouncement = useCreateAnnouncement();
   const sendAnnouncement = useSendAnnouncement();
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const { register, handleSubmit, reset } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: { message: "", type: "info" },
   });
 
+  function getErrorMessage(error: unknown) {
+    if (isAxiosError(error)) {
+      if (error.response?.status === 422) {
+        return "Payload tidak sesuai dengan backend. Pastikan backend Heroku sudah dideploy dan migration sudah jalan.";
+      }
+      if (error.response?.status) {
+        return `Gagal memproses announcement. Backend mengembalikan status ${error.response.status}.`;
+      }
+      return "Gagal terhubung ke backend. Cek API URL, koneksi, atau CORS.";
+    }
+
+    return "Gagal memproses announcement. Cek token/chat Telegram atau error logs.";
+  }
+
   async function onSaveDraft(values: FormValues) {
-    await createAnnouncement.mutateAsync(values);
-    reset();
+    try {
+      setErrorMessage(null);
+      await createAnnouncement.mutateAsync(values);
+      reset();
+    } catch (error) {
+      setErrorMessage(getErrorMessage(error));
+    }
   }
 
   async function onSendNow(values: FormValues) {
-    const announcement = await createAnnouncement.mutateAsync(values);
-    await sendAnnouncement.mutateAsync(announcement.id);
-    reset();
+    try {
+      setErrorMessage(null);
+      const announcement = await createAnnouncement.mutateAsync(values);
+      await sendAnnouncement.mutateAsync(announcement.id);
+      reset();
+    } catch (error) {
+      setErrorMessage(getErrorMessage(error));
+    }
   }
 
   const busy = createAnnouncement.isPending || sendAnnouncement.isPending;
@@ -44,9 +71,9 @@ export function AnnouncementForm() {
         Description
         <textarea className="min-h-28 rounded-lg border border-line bg-surface px-3 py-2 outline-none focus:border-accent" {...register("message")} />
       </label>
-      {(createAnnouncement.error || sendAnnouncement.error) && (
+      {errorMessage && (
         <p className="rounded-lg bg-[#ffe1df] px-3 py-2 text-sm font-medium text-danger">
-          Gagal memproses announcement. Cek token/chat Telegram atau error logs.
+          {errorMessage}
         </p>
       )}
       <div className="flex flex-wrap gap-3">
