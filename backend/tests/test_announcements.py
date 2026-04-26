@@ -24,9 +24,7 @@ def db_session():
 
 
 def test_create_announcement_starts_as_draft(db_session) -> None:
-    announcement = AnnouncementRepository(db_session).create(
-        AnnouncementCreate(title="Market notice", message="IHSG update", type="info")
-    )
+    announcement = AnnouncementRepository(db_session).create(AnnouncementCreate(message="IHSG update", type="info"))
 
     assert announcement.status == "draft"
     assert announcement.sent_at is None
@@ -34,9 +32,7 @@ def test_create_announcement_starts_as_draft(db_session) -> None:
 
 @pytest.mark.asyncio
 async def test_send_announcement_marks_sent(db_session, monkeypatch) -> None:
-    announcement = AnnouncementRepository(db_session).create(
-        AnnouncementCreate(title="Market notice", message="IHSG update", type="info")
-    )
+    announcement = AnnouncementRepository(db_session).create(AnnouncementCreate(message="IHSG update", type="info"))
     sent_messages: list[str] = []
 
     class FakeTelegramService:
@@ -49,14 +45,12 @@ async def test_send_announcement_marks_sent(db_session, monkeypatch) -> None:
 
     assert result.status == "sent"
     assert result.sent_at is not None
-    assert sent_messages == ["[INFO] Market notice\n\nIHSG update"]
+    assert sent_messages == ["[INFO] IHSG update"]
 
 
 @pytest.mark.asyncio
 async def test_send_announcement_logs_failures(db_session, monkeypatch) -> None:
-    announcement = AnnouncementRepository(db_session).create(
-        AnnouncementCreate(title="Market notice", message="IHSG update", type="info")
-    )
+    announcement = AnnouncementRepository(db_session).create(AnnouncementCreate(message="IHSG update", type="info"))
 
     class FailingTelegramService:
         async def send_message(self, text: str, chat_id: str | None = None) -> None:

@@ -4,14 +4,12 @@ from pydantic import BaseModel
 
 
 class AnnouncementCreate(BaseModel):
-    title: str
     message: str
     type: str = "info"
 
 
 class AnnouncementRead(BaseModel):
     id: int
-    title: str
     message: str
     type: str
     status: str

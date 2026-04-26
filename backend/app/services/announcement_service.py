@@ -22,7 +22,7 @@ class AnnouncementService:
 
     async def send_announcement(self, announcement_id: int):
         announcement = self.repository.get(announcement_id)
-        text = f"{announcement.title}\n\n{announcement.message}"
+        text = announcement.message
         if announcement.type:
             text = f"[{announcement.type.upper()}] {text}"
 

@@ -10,7 +10,6 @@ class Announcement(Base):
     __tablename__ = "announcements"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    title: Mapped[str] = mapped_column(String(255))
     message: Mapped[str] = mapped_column(Text)
     type: Mapped[str] = mapped_column(String(64), default="info")
     status: Mapped[str] = mapped_column(String(32), default="draft", index=True)

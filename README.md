@@ -218,6 +218,8 @@ telegram_users
 announcements
 ```
 
+Data `announcements` hanya memakai `type`, `message`, `status`, `created_at`, dan `sent_at`. Form dashboard tidak memakai field title.
+
 Urutan first run database:
 
 ```bash
