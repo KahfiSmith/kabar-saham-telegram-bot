@@ -11,6 +11,7 @@ from app.models.article import Article
 from app.repositories.article_repository import ArticleRepository
 from app.repositories.delivery_repository import DeliveryRepository
 from app.repositories.error_repository import ErrorRepository
+from app.repositories.user_repository import UserRepository
 from app.services.telegram_service import TelegramService
 
 MessageSender = Callable[[str, str], Awaitable[None]]
@@ -18,8 +19,7 @@ MessageSender = Callable[[str, str], Awaitable[None]]
 
 def _telegram_configured() -> bool:
     token = settings.telegram_bot_token.strip()
-    chat_id = settings.telegram_chat_id.strip()
-    return bool(token and chat_id and not token.startswith("your_") and not chat_id.startswith("your_"))
+    return bool(token and not token.startswith("your_"))
 
 
 def format_article_message(article: Article) -> str:
@@ -40,7 +40,10 @@ async def send_pending_articles(
     article_repository = ArticleRepository(db)
     delivery_repository = DeliveryRepository(db)
     error_repository = ErrorRepository(db)
-    target_chat_id = chat_id or settings.telegram_chat_id
+    user_repository = UserRepository(db)
+    active_users = user_repository.list_active()
+    explicit_chat_ids = [chat_id] if chat_id is not None else []
+    target_chat_ids = explicit_chat_ids or [str(user.telegram_user_id) for user in active_users]
     published_after = datetime.now(UTC) - timedelta(hours=24)
     stale_skipped = article_repository.skip_stale_pending(published_after)
     pending_articles = article_repository.list_pending(limit=limit, published_after=published_after)
@@ -53,6 +56,10 @@ async def send_pending_articles(
     }
 
     if not pending_articles:
+        return result
+
+    if not target_chat_ids:
+        result["skipped"] += len(pending_articles)
         return result
 
     if sender is None and not _telegram_configured():
@@ -68,26 +75,31 @@ async def send_pending_articles(
     sender = sender or _default_sender
 
     for article in pending_articles:
-        delivery = delivery_repository.create_attempt(
-            article=article,
-            target_type="telegram_chat",
-            target_id=target_chat_id,
-        )
-        try:
-            await sender(format_article_message(article), target_chat_id)
-        except Exception as exc:  # noqa: BLE001 - keep processing remaining pending articles.
-            delivery_repository.mark_failed(delivery, str(exc))
-            article_repository.mark_status(article, "failed")
-            error_repository.create(
-                module="send_pending_news",
-                error_message=str(exc),
-                detail=f"article_id={article.id} target_chat_id={target_chat_id}",
+        article_sent = 0
+        article_failed = 0
+        for target_chat_id in target_chat_ids:
+            delivery = delivery_repository.create_attempt(
+                article=article,
+                target_type="telegram_chat",
+                target_id=target_chat_id,
             )
-            result["failed"] += 1
-        else:
-            delivery_repository.mark_sent(delivery)
-            article_repository.mark_status(article, "sent")
-            result["sent"] += 1
+            try:
+                await sender(format_article_message(article), target_chat_id)
+            except Exception as exc:  # noqa: BLE001 - keep processing remaining active users.
+                delivery_repository.mark_failed(delivery, str(exc))
+                error_repository.create(
+                    module="send_pending_news",
+                    error_message=str(exc),
+                    detail=f"article_id={article.id} target_chat_id={target_chat_id}",
+                )
+                article_failed += 1
+                result["failed"] += 1
+            else:
+                delivery_repository.mark_sent(delivery)
+                article_sent += 1
+                result["sent"] += 1
+
+        article_repository.mark_status(article, "sent" if article_sent else "failed")
 
         db.commit()
 

@@ -58,7 +58,6 @@ Set config vars:
 
 ```bash
 heroku config:set TELEGRAM_BOT_TOKEN=token_bot_kamu -a kabar-saham-api
-heroku config:set TELEGRAM_CHAT_ID=chat_id_kamu -a kabar-saham-api
 heroku config:set NEWS_FETCH_INTERVAL_MINUTES=10 -a kabar-saham-api
 heroku config:set NEWS_RETENTION_DAYS=7 -a kabar-saham-api
 heroku config:set FRONTEND_ORIGINS=http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001 -a kabar-saham-api
@@ -398,11 +397,13 @@ https://api.telegram.org/bot<TOKEN_KAMU>/getUpdates
 }
 ```
 
-6. Simpan `id` ke `.env`:
+6. Simpan `id` ke `.env` hanya jika masih ingin melakukan test kirim ke satu chat secara manual:
 
 ```env
 TELEGRAM_CHAT_ID=123456789
 ```
+
+Untuk pengiriman normal, news dan announcement dikirim ke semua user Telegram dengan status `active` di dashboard Users. User menjadi active setelah mengetik `/start` ke bot.
 
 Untuk channel:
 
@@ -502,9 +503,9 @@ Kalau user sudah pernah klik **Start** sebelumnya, tombol Start besar biasanya t
 Catatan:
 
 - Command bot diatur di kode Python: `backend/app/workers/telegram_bot.py`.
-- Worker ini harus tetap hidup selama kamu ingin bot merespons command.
+- Di Heroku, command bot diproses lewat webhook FastAPI sehingga tidak perlu worker polling 24 jam.
 - Worker ini tidak mengambil berita manual. Untuk deploy, berita dikirim otomatis dari scheduler setiap 10 menit dengan batas 5 artikel per cycle.
-- Untuk kirim berita dari backend ke `TELEGRAM_CHAT_ID`, tetap gunakan `send_pending_news`, `run_once`, atau scheduler.
+- News dan announcement dikirim ke semua user dengan status `active`. User yang `/stop` berubah menjadi `inactive` dan tidak menerima broadcast.
 - UI command menu Telegram tidak perlu diatur manual lewat BotFather untuk development ini. Kode Python mendaftarkan command menu saat worker `telegram_bot` berhasil start.
 
 Cek user yang sudah `/start`:
@@ -858,12 +859,12 @@ python -c "import asyncio; from telegram import Bot; from app.core.config import
 
 ### `Chat not found`
 
-`TELEGRAM_CHAT_ID` salah, atau kamu belum kirim `/start` ke bot.
+Bot belum pernah menerima `/start` dari chat target, atau user masih `inactive`.
 
 Fix:
 
 1. Kirim `/start` ke bot.
-2. Buka `getUpdates`.
+2. Pastikan user muncul di dashboard Users dengan status `active`.
 3. Copy ulang `chat.id`.
 
 ### `Forbidden`

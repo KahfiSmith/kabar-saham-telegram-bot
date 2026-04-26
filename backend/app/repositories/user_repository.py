@@ -13,6 +13,15 @@ class UserRepository:
     def list(self) -> list[TelegramUser]:
         return list(self.db.scalars(select(TelegramUser).order_by(TelegramUser.joined_at.desc())).all())
 
+    def list_active(self) -> list[TelegramUser]:
+        return list(
+            self.db.scalars(
+                select(TelegramUser)
+                .where(TelegramUser.status == "active")
+                .order_by(TelegramUser.joined_at.asc())
+            ).all()
+        )
+
     def get_by_telegram_user_id(self, telegram_user_id: int) -> TelegramUser | None:
         return self.db.scalar(select(TelegramUser).where(TelegramUser.telegram_user_id == telegram_user_id).limit(1))
 
