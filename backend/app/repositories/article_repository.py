@@ -1,5 +1,7 @@
+from datetime import datetime
+
 from fastapi import HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.collectors.base import CollectedArticle
@@ -43,11 +45,27 @@ class ArticleRepository:
         self.db.flush()
         return db_article
 
-    def list_pending(self, limit: int | None = None) -> list[Article]:
-        statement = select(Article).where(Article.status == "pending").order_by(Article.collected_at.asc())
+    def list_pending(self, limit: int | None = None, published_after: datetime | None = None) -> list[Article]:
+        statement = select(Article).where(Article.status == "pending")
+        if published_after is not None:
+            statement = statement.where(Article.published_at.is_not(None), Article.published_at >= published_after)
+            statement = statement.order_by(Article.published_at.desc(), Article.collected_at.desc())
+        else:
+            statement = statement.order_by(Article.collected_at.asc())
         if limit is not None:
             statement = statement.limit(limit)
         return list(self.db.scalars(statement).all())
+
+    def skip_stale_pending(self, published_after: datetime) -> int:
+        result = self.db.execute(
+            update(Article)
+            .where(
+                Article.status == "pending",
+                or_(Article.published_at.is_(None), Article.published_at < published_after),
+            )
+            .values(status="skipped")
+        )
+        return result.rowcount or 0
 
     def mark_status(self, article: Article, status: str) -> Article:
         article.status = status

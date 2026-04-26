@@ -89,6 +89,8 @@ Ambil dan kirim berita sekali dari Heroku:
 heroku run "python -m app.workers.run_once --send-limit 5" -a kabar-saham-api
 ```
 
+Telegram sender hanya mengirim artikel `pending` dengan `published_at` dalam 24 jam terakhir, diurutkan dari `published_at` terbaru. Artikel pending yang lebih lama atau tidak punya `published_at` akan ditandai `skipped` saat sender berjalan.
+
 Untuk update backend berikutnya, commit perubahan lalu deploy ulang:
 
 ```bash
@@ -425,6 +427,15 @@ Kirim beberapa artikel:
 ```bash
 python -m app.workers.send_pending_news --limit 5
 ```
+
+Sender Telegram hanya mengirim artikel yang masih baru:
+
+- `status = pending`
+- `published_at` dalam 24 jam terakhir
+- urutan dari `published_at` terbaru
+- jumlah kirim mengikuti `--limit`
+
+Artikel pending yang lebih lama dari 24 jam atau tidak punya `published_at` akan diubah menjadi `skipped` agar antrean tidak menumpuk berita lama.
 
 Kirim semua pending artikel:
 

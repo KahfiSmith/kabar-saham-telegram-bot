@@ -1,6 +1,7 @@
 import asyncio
 from argparse import ArgumentParser
 from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.orm import Session
 
@@ -40,13 +41,15 @@ async def send_pending_articles(
     delivery_repository = DeliveryRepository(db)
     error_repository = ErrorRepository(db)
     target_chat_id = chat_id or settings.telegram_chat_id
-    pending_articles = article_repository.list_pending(limit=limit)
+    published_after = datetime.now(UTC) - timedelta(hours=24)
+    stale_skipped = article_repository.skip_stale_pending(published_after)
+    pending_articles = article_repository.list_pending(limit=limit, published_after=published_after)
 
     result = {
         "pending": len(pending_articles),
         "sent": 0,
         "failed": 0,
-        "skipped": 0,
+        "skipped": stale_skipped,
     }
 
     if not pending_articles:
@@ -59,7 +62,7 @@ async def send_pending_articles(
             detail="Set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in backend/.env",
         )
         db.commit()
-        result["skipped"] = len(pending_articles)
+        result["skipped"] += len(pending_articles)
         return result
 
     sender = sender or _default_sender

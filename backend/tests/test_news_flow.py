@@ -1,5 +1,5 @@
 import asyncio
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import select, create_engine
@@ -107,6 +107,7 @@ def test_send_pending_articles_sends_to_telegram_and_records_delivery(db_session
         title="Market update",
         url="https://example.com/market-update",
         source="Example RSS",
+        published_at=datetime.now(UTC),
         status="pending",
     )
     db_session.add(article)
@@ -135,6 +136,7 @@ def test_send_pending_articles_logs_missing_telegram_config(db_session, monkeypa
         title="Market update",
         url="https://example.com/market-update",
         source="Example RSS",
+        published_at=datetime.now(UTC),
         status="pending",
     )
     db_session.add(article)
@@ -151,6 +153,49 @@ def test_send_pending_articles_logs_missing_telegram_config(db_session, monkeypa
     assert deliveries == []
     assert len(errors) == 1
     assert errors[0].module == "send_pending_news"
+
+
+def test_send_pending_articles_only_sends_recent_articles_newest_first(db_session):
+    now = datetime.now(UTC)
+    stale_article = Article(
+        title="Old market update",
+        url="https://example.com/old-market-update",
+        source="Example RSS",
+        published_at=now - timedelta(hours=25),
+        status="pending",
+    )
+    older_recent_article = Article(
+        title="Older recent market update",
+        url="https://example.com/older-recent-market-update",
+        source="Example RSS",
+        published_at=now - timedelta(hours=2),
+        status="pending",
+    )
+    newest_article = Article(
+        title="Newest market update",
+        url="https://example.com/newest-market-update",
+        source="Example RSS",
+        published_at=now - timedelta(minutes=10),
+        status="pending",
+    )
+    db_session.add_all([stale_article, older_recent_article, newest_article])
+    db_session.commit()
+    sent_messages: list[tuple[str, str]] = []
+
+    async def fake_sender(text: str, chat_id: str) -> None:
+        sent_messages.append((text, chat_id))
+
+    result = asyncio.run(send_pending_articles(db_session, sender=fake_sender, chat_id="12345", limit=1))
+
+    db_session.refresh(stale_article)
+    db_session.refresh(older_recent_article)
+    db_session.refresh(newest_article)
+
+    assert result == {"pending": 1, "sent": 1, "failed": 0, "skipped": 1}
+    assert stale_article.status == "skipped"
+    assert older_recent_article.status == "pending"
+    assert newest_article.status == "sent"
+    assert sent_messages == [("Newest market update\n\nhttps://example.com/newest-market-update", "12345")]
 
 
 def test_rss_collector_removes_image_html_from_summary(monkeypatch):
