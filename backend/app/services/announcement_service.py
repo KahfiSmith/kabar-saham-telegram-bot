@@ -27,11 +27,11 @@ class AnnouncementService:
         announcement = self.repository.get(announcement_id)
         text = announcement.message
         if announcement.type:
-            text = f"[{announcement.type.upper()}] {text}"
+            text = f"[{announcement.type.upper()}]\n\n{text}"
 
         try:
             await TelegramService().send_message(text)
-        except Exception as exc:  # noqa: BLE001 - record Telegram send failures for dashboard visibility.
+        except Exception as exc: 
             self.repository.mark_failed(announcement_id)
             self.error_repository.create(
                 module="announcements",
