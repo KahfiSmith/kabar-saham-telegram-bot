@@ -10,6 +10,7 @@ Pastikan sudah tersedia:
 - Node.js 22+
 - npm
 - Docker dan Docker Compose
+- Heroku CLI, jika ingin deploy backend ke Heroku
 
 Struktur utama:
 
@@ -19,6 +20,79 @@ kabar-saham-telegram-bot/
 ├── frontend/
 ├── README.md
 └── README_kabar_saham_bot.md
+```
+
+## Deploy Backend Saja ke Heroku
+
+Project ini adalah monorepo. Untuk Heroku, deploy hanya isi folder `backend` sebagai aplikasi Python.
+
+File deploy Heroku ada di:
+
+```text
+backend/Procfile
+backend/.python-version
+backend/requirements.txt
+```
+
+`backend/Procfile` menjalankan API FastAPI:
+
+```Procfile
+web: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+```
+
+Setelah app Heroku dibuat dan remote sudah terhubung:
+
+```bash
+heroku git:remote -a kabar-saham-api
+```
+
+Tambahkan Postgres:
+
+```bash
+heroku addons:create heroku-postgresql:essential-0 -a kabar-saham-api
+```
+
+Set config vars:
+
+```bash
+heroku config:set TELEGRAM_BOT_TOKEN=token_bot_kamu -a kabar-saham-api
+heroku config:set TELEGRAM_CHAT_ID=chat_id_kamu -a kabar-saham-api
+heroku config:set NEWS_FETCH_INTERVAL_MINUTES=10 -a kabar-saham-api
+```
+
+Deploy folder backend saja dari root repo:
+
+```bash
+git subtree push --prefix backend heroku master
+```
+
+Setelah deploy, jalankan migration dan seed:
+
+```bash
+heroku run "alembic upgrade head" -a kabar-saham-api
+heroku run "python -m app.workers.seed_sources" -a kabar-saham-api
+```
+
+Test API:
+
+```text
+https://kabar-saham-api.herokuapp.com/health
+https://kabar-saham-api.herokuapp.com/docs
+https://kabar-saham-api.herokuapp.com/api/news
+```
+
+Ambil dan kirim berita sekali dari Heroku:
+
+```bash
+heroku run "python -m app.workers.run_once --send-limit 5" -a kabar-saham-api
+```
+
+Untuk update backend berikutnya, commit perubahan lalu deploy ulang:
+
+```bash
+git add .
+git commit -m "Update backend"
+git subtree push --prefix backend heroku master
 ```
 
 ## 1. Setup Backend
