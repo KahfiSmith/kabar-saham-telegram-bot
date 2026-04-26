@@ -1,3 +1,5 @@
+import { apiEnvironmentLabel } from "@/lib/api";
+
 export function Header() {
   return (
     <header className="sticky top-0 z-20 border-b border-line bg-white/90 px-3 py-3 backdrop-blur sm:px-4">
@@ -8,7 +10,7 @@ export function Header() {
         </div>
         <div className="flex items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-sm text-muted">
           <span className="h-2 w-2 rounded-full bg-accent" />
-          Local
+          {apiEnvironmentLabel}
         </div>
       </div>
     </header>

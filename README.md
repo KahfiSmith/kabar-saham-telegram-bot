@@ -626,6 +626,20 @@ Type declaration global frontend ada di:
 frontend/global.d.ts
 ```
 
+Frontend membaca backend API dari `frontend/.env.local`:
+
+```env
+NEXT_PUBLIC_API_BASE_URL=http://localhost:8000
+```
+
+Untuk memakai backend Heroku dari frontend lokal:
+
+```env
+NEXT_PUBLIC_API_BASE_URL=https://kabar-saham-api-5112a53f8769.herokuapp.com
+```
+
+Frontend otomatis menambahkan `/api`, jadi env boleh memakai domain root backend. Setelah mengubah `.env.local`, restart `npm run dev`.
+
 Jalankan dashboard:
 
 ```bash
