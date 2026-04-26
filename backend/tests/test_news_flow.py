@@ -10,6 +10,7 @@ from app.collectors.base import BaseCollector, CollectedArticle
 from app.core.config import settings
 from app.core.database import Base
 from app.models import Article, Delivery, ErrorLog, Source
+from app.repositories.user_repository import UserRepository
 from app.workers.fetch_news import fetch_news_from_sources
 from app.workers.send_pending_news import send_pending_articles
 
@@ -129,6 +130,40 @@ def test_send_pending_articles_sends_to_telegram_and_records_delivery(db_session
     assert sent_messages == [("Market update\n\nhttps://example.com/market-update", "12345")]
 
 
+def test_send_pending_articles_broadcasts_to_active_users_only(db_session):
+    article = Article(
+        title="Market update",
+        url="https://example.com/broadcast-market-update",
+        source="Example RSS",
+        published_at=datetime.now(UTC),
+        status="pending",
+    )
+    db_session.add(article)
+    user_repository = UserRepository(db_session)
+    user_repository.upsert_active_user(telegram_user_id=123, username="active1")
+    user_repository.upsert_active_user(telegram_user_id=456, username="active2")
+    inactive_user = user_repository.upsert_active_user(telegram_user_id=789, username="inactive")
+    inactive_user.status = "inactive"
+    db_session.commit()
+    sent_messages: list[tuple[str, str]] = []
+
+    async def fake_sender(text: str, chat_id: str) -> None:
+        sent_messages.append((text, chat_id))
+
+    result = asyncio.run(send_pending_articles(db_session, sender=fake_sender))
+
+    db_session.refresh(article)
+    deliveries = list(db_session.scalars(select(Delivery)).all())
+
+    assert result == {"pending": 1, "sent": 2, "failed": 0, "skipped": 0}
+    assert article.status == "sent"
+    assert [delivery.target_id for delivery in deliveries] == ["123", "456"]
+    assert sent_messages == [
+        ("Market update\n\nhttps://example.com/broadcast-market-update", "123"),
+        ("Market update\n\nhttps://example.com/broadcast-market-update", "456"),
+    ]
+
+
 def test_send_pending_articles_logs_missing_telegram_config(db_session, monkeypatch):
     monkeypatch.setattr(settings, "telegram_bot_token", "your_telegram_bot_token")
     monkeypatch.setattr(settings, "telegram_chat_id", "your_test_chat_id")
@@ -140,6 +175,7 @@ def test_send_pending_articles_logs_missing_telegram_config(db_session, monkeypa
         status="pending",
     )
     db_session.add(article)
+    UserRepository(db_session).upsert_active_user(telegram_user_id=123, username="active")
     db_session.commit()
 
     result = asyncio.run(send_pending_articles(db_session))

@@ -10,7 +10,7 @@ from app.workers.telegram_bot import BOT_COMMANDS, COMMAND_HELP_TEXT, WELCOME_TE
 
 
 def test_welcome_message_lists_available_commands() -> None:
-    assert "Selamat datang di Kabar Saham." in WELCOME_TEXT
+    assert "Selamat datang di Kabar Saham" in WELCOME_TEXT
     assert "bukan rekomendasi beli/jual" in WELCOME_TEXT
     assert "cek sumber asli" in WELCOME_TEXT
     assert "/start" in WELCOME_TEXT
