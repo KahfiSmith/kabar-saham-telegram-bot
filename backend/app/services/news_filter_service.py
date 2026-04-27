@@ -13,6 +13,7 @@ STOCK_KEYWORDS = {
     "ipo",
     "rights issue",
     "right issue",
+    "gorengan",
     "buyback",
     "market cap",
     "kapitalisasi pasar",
@@ -45,6 +46,8 @@ STOCK_TICKERS = {
     "bipi",
     "bren",
     "brms",
+    "bmri",
+    "bbca",
     "brpt",
     "bull",
     "buva",
@@ -62,6 +65,7 @@ STOCK_TICKERS = {
     "isat",
     "ketr",
     "medc",
+    "mdka",
     "mina",
     "pada",
     "padi",
@@ -70,14 +74,16 @@ STOCK_TICKERS = {
     "simp",
     "tpia",
     "vktr",
+    "essa",
 }
 
 
 def is_stock_related(article: CollectedArticle) -> bool:
-    text = f"{article.title} {article.summary or ''}".casefold()
-    words = set(text.replace(".", " ").replace(",", " ").replace(":", " ").split())
+    raw_text = f"{article.title} {article.summary or ''}"
+    text = raw_text.casefold()
+    words = set(raw_text.replace(".", " ").replace(",", " ").replace(":", " ").split())
 
     if any(keyword in text for keyword in STOCK_KEYWORDS):
         return True
 
-    return bool(words & STOCK_TICKERS)
+    return any(word.isupper() and word.casefold() in STOCK_TICKERS for word in words)
