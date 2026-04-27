@@ -93,7 +93,7 @@ Ambil dan kirim berita sekali dari Heroku:
 heroku run "python -m app.workers.run_once --send-limit 5" -a kabar-saham-api
 ```
 
-Telegram sender hanya mengirim artikel `pending` dengan `published_at` dalam 24 jam terakhir, diurutkan dari `published_at` terbaru. Artikel pending yang lebih lama atau tidak punya `published_at` akan ditandai `skipped` saat sender berjalan.
+Telegram sender hanya mengirim artikel `pending` dalam 24 jam terakhir. Untuk RSS, waktu efektif memakai `published_at`. Untuk scraper yang tidak punya `published_at`, waktu efektif memakai `collected_at`. Artikel pending yang lebih lama akan ditandai `skipped` saat sender berjalan.
 
 Telegram command seperti `/start`, `/help`, `/status`, dan `/stop` diproses lewat webhook FastAPI:
 
@@ -307,6 +307,8 @@ Fetch news complete: sources=2 collected=125 filtered=20 inserted=105 duplicates
 
 Worker hanya menyimpan artikel yang terdeteksi terkait saham/pasar modal. Filter ini memakai keyword eksplisit seperti `saham`, `IHSG`, `IDX`, `BEI`, `emiten`, `dividen`, `IPO`, `buyback`, `LQ45`, serta beberapa kode saham umum seperti `BBCA`, `BBRI`, `BMRI`, `TLKM`, dan lainnya.
 
+Untuk ticker saham, filter hanya menganggap ticker valid saat ditulis uppercase sebagai kata utuh, misalnya `BBCA` atau `BMRI`. Ini menghindari false positive dari kata umum seperti `data`.
+
 Jalankan kedua kali untuk memastikan dedupe berjalan:
 
 ```bash
@@ -459,11 +461,11 @@ python -m app.workers.send_pending_news --limit 5
 Sender Telegram hanya mengirim artikel yang masih baru:
 
 - `status = pending`
-- `published_at` dalam 24 jam terakhir
-- urutan dari `published_at` terbaru
+- waktu efektif dalam 24 jam terakhir
+- RSS memakai `published_at`; scraper tanpa `published_at` memakai `collected_at`
 - jumlah kirim mengikuti `--limit`
 
-Artikel pending yang lebih lama dari 24 jam atau tidak punya `published_at` akan diubah menjadi `skipped` agar antrean tidak menumpuk berita lama.
+Artikel pending yang lebih lama dari 24 jam akan diubah menjadi `skipped` agar antrean tidak menumpuk berita lama.
 
 Kirim semua pending artikel:
 

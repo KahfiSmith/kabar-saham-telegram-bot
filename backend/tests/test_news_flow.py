@@ -234,6 +234,40 @@ def test_send_pending_articles_only_sends_recent_articles_newest_first(db_sessio
     assert sent_messages == [("Newest market update\n\nhttps://example.com/newest-market-update", "12345")]
 
 
+def test_send_pending_articles_uses_collected_at_when_published_at_is_missing(db_session):
+    now = datetime.now(UTC)
+    stale_scraped_article = Article(
+        title="Old scraped market update",
+        url="https://example.com/old-scraped-market-update",
+        source="Investor.id",
+        collected_at=now - timedelta(hours=25),
+        status="pending",
+    )
+    recent_scraped_article = Article(
+        title="Recent scraped market update",
+        url="https://example.com/recent-scraped-market-update",
+        source="Indo Premier Sekuritas",
+        collected_at=now - timedelta(minutes=10),
+        status="pending",
+    )
+    db_session.add_all([stale_scraped_article, recent_scraped_article])
+    db_session.commit()
+    sent_messages: list[tuple[str, str]] = []
+
+    async def fake_sender(text: str, chat_id: str) -> None:
+        sent_messages.append((text, chat_id))
+
+    result = asyncio.run(send_pending_articles(db_session, sender=fake_sender, chat_id="12345", limit=5))
+
+    db_session.refresh(stale_scraped_article)
+    db_session.refresh(recent_scraped_article)
+
+    assert result == {"pending": 1, "sent": 1, "failed": 0, "skipped": 1}
+    assert stale_scraped_article.status == "skipped"
+    assert recent_scraped_article.status == "sent"
+    assert sent_messages == [("Recent scraped market update\n\nhttps://example.com/recent-scraped-market-update", "12345")]
+
+
 def test_article_repository_deletes_old_collected_articles(db_session):
     now = datetime.now(UTC)
     old_article = Article(
