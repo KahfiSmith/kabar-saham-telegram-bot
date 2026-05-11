@@ -41,6 +41,9 @@ def test_user_repository_upserts_active_user() -> None:
 
         assert user.status == "active"
         assert user.username == "kahfi"
+        assert user.quiet_start_hour == 21
+        assert user.quiet_end_hour == 7
+        assert user.max_news_per_day == 10
 
         updated = repository.upsert_active_user(telegram_user_id=123, username="kahfismith", first_name="Kahfi")
         db.commit()

@@ -1,5 +1,6 @@
 import asyncio
 from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 from sqlalchemy import select, create_engine
@@ -162,6 +163,77 @@ def test_send_pending_articles_broadcasts_to_active_users_only(db_session):
         ("Market update\n\nhttps://example.com/broadcast-market-update", "123"),
         ("Market update\n\nhttps://example.com/broadcast-market-update", "456"),
     ]
+
+
+def test_send_pending_articles_respects_user_quiet_hours(db_session):
+    article = Article(
+        title="Market update",
+        url="https://example.com/quiet-market-update",
+        source="Example RSS",
+        published_at=datetime.now(UTC),
+        status="pending",
+    )
+    db_session.add(article)
+    current_hour = datetime.now(ZoneInfo("Asia/Jakarta")).hour
+    user = UserRepository(db_session).upsert_active_user(telegram_user_id=123, username="quiet")
+    user.quiet_start_hour = current_hour
+    user.quiet_end_hour = (current_hour + 1) % 24
+    db_session.commit()
+    sent_messages: list[tuple[str, str]] = []
+
+    async def fake_sender(text: str, chat_id: str) -> None:
+        sent_messages.append((text, chat_id))
+
+    result = asyncio.run(send_pending_articles(db_session, sender=fake_sender))
+
+    db_session.refresh(article)
+
+    assert result == {"pending": 1, "sent": 0, "failed": 0, "skipped": 1}
+    assert article.status == "pending"
+    assert sent_messages == []
+
+
+def test_send_pending_articles_respects_user_daily_limit(db_session):
+    article = Article(
+        title="Market update",
+        url="https://example.com/limited-market-update",
+        source="Example RSS",
+        published_at=datetime.now(UTC),
+        status="pending",
+    )
+    previous_article = Article(
+        title="Previous market update",
+        url="https://example.com/previous-market-update",
+        source="Example RSS",
+        published_at=datetime.now(UTC),
+        status="sent",
+    )
+    db_session.add_all([article, previous_article])
+    user = UserRepository(db_session).upsert_active_user(telegram_user_id=123, username="limited")
+    user.max_news_per_day = 1
+    db_session.flush()
+    db_session.add(
+        Delivery(
+            article_id=previous_article.id,
+            target_type="telegram_chat",
+            target_id="123",
+            status="sent",
+            sent_at=datetime.now(UTC),
+        )
+    )
+    db_session.commit()
+    sent_messages: list[tuple[str, str]] = []
+
+    async def fake_sender(text: str, chat_id: str) -> None:
+        sent_messages.append((text, chat_id))
+
+    result = asyncio.run(send_pending_articles(db_session, sender=fake_sender))
+
+    db_session.refresh(article)
+
+    assert result == {"pending": 1, "sent": 0, "failed": 0, "skipped": 1}
+    assert article.status == "pending"
+    assert sent_messages == []
 
 
 def test_send_pending_articles_logs_missing_telegram_config(db_session, monkeypatch):
