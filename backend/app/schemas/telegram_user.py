@@ -11,6 +11,9 @@ class TelegramUserRead(BaseModel):
     joined_at: datetime
     last_active_at: datetime
     status: str
+    quiet_start_hour: int
+    quiet_end_hour: int
+    max_news_per_day: int
 
     model_config = {"from_attributes": True}
 
