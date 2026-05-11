@@ -61,7 +61,15 @@ async def handle_telegram_webhook_update(
         if user is None:
             await send_message(chat_id, "Kamu belum aktif. Ketik /start untuk mulai.", COMMAND_KEYBOARD)
         else:
-            await send_message(chat_id, f"Status kamu: {user.status}", COMMAND_KEYBOARD)
+            await send_message(
+                chat_id,
+                (
+                    f"Status kamu: {user.status}\n"
+                    f"Quiet hours: {user.quiet_start_hour:02d}:00-{user.quiet_end_hour:02d}:00 WIB\n"
+                    f"Limit berita harian: {user.max_news_per_day}"
+                ),
+                COMMAND_KEYBOARD,
+            )
         return True
 
     if command == "/stop":

@@ -94,7 +94,14 @@ async def status_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
         await update.effective_message.reply_text("Kamu belum aktif. Ketik /start untuk mulai.", reply_markup=COMMAND_KEYBOARD)
         return
 
-    await update.effective_message.reply_text(f"Status kamu: {user.status}", reply_markup=COMMAND_KEYBOARD)
+    await update.effective_message.reply_text(
+        (
+            f"Status kamu: {user.status}\n"
+            f"Quiet hours: {user.quiet_start_hour:02d}:00-{user.quiet_end_hour:02d}:00 WIB\n"
+            f"Limit berita harian: {user.max_news_per_day}"
+        ),
+        reply_markup=COMMAND_KEYBOARD,
+    )
 
 
 async def stop_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:

@@ -2,12 +2,14 @@ import asyncio
 from argparse import ArgumentParser
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.database import SessionLocal
 from app.models.article import Article
+from app.models.telegram_user import TelegramUser
 from app.repositories.article_repository import ArticleRepository
 from app.repositories.delivery_repository import DeliveryRepository
 from app.repositories.error_repository import ErrorRepository
@@ -24,6 +26,44 @@ def _telegram_configured() -> bool:
 
 def format_article_message(article: Article) -> str:
     return f"{article.title}\n\n{article.url}"
+
+
+def _is_quiet_hour(now_hour: int, quiet_start_hour: int, quiet_end_hour: int) -> bool:
+    if quiet_start_hour == quiet_end_hour:
+        return False
+    if quiet_start_hour < quiet_end_hour:
+        return quiet_start_hour <= now_hour < quiet_end_hour
+    return now_hour >= quiet_start_hour or now_hour < quiet_end_hour
+
+
+def _start_of_today_jakarta() -> datetime:
+    now = datetime.now(ZoneInfo("Asia/Jakarta"))
+    return now.replace(hour=0, minute=0, second=0, microsecond=0)
+
+
+def _user_can_receive_news(
+    user: TelegramUser,
+    article: Article,
+    delivery_repository: DeliveryRepository,
+    now_hour: int,
+    today_start: datetime,
+) -> bool:
+    target_id = str(user.telegram_user_id)
+    if _is_quiet_hour(now_hour, user.quiet_start_hour, user.quiet_end_hour):
+        return False
+    if delivery_repository.has_sent_to_target(article.id, target_id):
+        return False
+    return delivery_repository.count_sent_to_target_since(target_id, today_start) < user.max_news_per_day
+
+
+def _all_active_users_received(
+    article: Article,
+    active_users: list[TelegramUser],
+    delivery_repository: DeliveryRepository,
+) -> bool:
+    return bool(active_users) and all(
+        delivery_repository.has_sent_to_target(article.id, str(user.telegram_user_id)) for user in active_users
+    )
 
 
 async def _default_sender(text: str, chat_id: str) -> None:
@@ -43,7 +83,8 @@ async def send_pending_articles(
     user_repository = UserRepository(db)
     active_users = user_repository.list_active()
     explicit_chat_ids = [chat_id] if chat_id is not None else []
-    target_chat_ids = explicit_chat_ids or [str(user.telegram_user_id) for user in active_users]
+    today_start = _start_of_today_jakarta()
+    now_hour = datetime.now(ZoneInfo("Asia/Jakarta")).hour
     published_after = datetime.now(UTC) - timedelta(hours=24)
     stale_skipped = article_repository.skip_stale_pending(published_after)
     pending_articles = article_repository.list_pending(limit=limit, published_after=published_after)
@@ -58,7 +99,7 @@ async def send_pending_articles(
     if not pending_articles:
         return result
 
-    if not target_chat_ids:
+    if not explicit_chat_ids and not active_users:
         result["skipped"] += len(pending_articles)
         return result
 
@@ -75,8 +116,19 @@ async def send_pending_articles(
     sender = sender or _default_sender
 
     for article in pending_articles:
+        target_chat_ids = explicit_chat_ids or [
+            str(user.telegram_user_id)
+            for user in active_users
+            if _user_can_receive_news(user, article, delivery_repository, now_hour, today_start)
+        ]
+        if not target_chat_ids:
+            if _all_active_users_received(article, active_users, delivery_repository):
+                article_repository.mark_status(article, "sent")
+                db.commit()
+            result["skipped"] += 1
+            continue
+
         article_sent = 0
-        article_failed = 0
         for target_chat_id in target_chat_ids:
             delivery = delivery_repository.create_attempt(
                 article=article,
@@ -92,14 +144,18 @@ async def send_pending_articles(
                     error_message=str(exc),
                     detail=f"article_id={article.id} target_chat_id={target_chat_id}",
                 )
-                article_failed += 1
                 result["failed"] += 1
             else:
                 delivery_repository.mark_sent(delivery)
                 article_sent += 1
                 result["sent"] += 1
 
-        article_repository.mark_status(article, "sent" if article_sent else "failed")
+        if explicit_chat_ids and article_sent:
+            article_repository.mark_status(article, "sent")
+        elif explicit_chat_ids and not article_sent:
+            article_repository.mark_status(article, "failed")
+        elif _all_active_users_received(article, active_users, delivery_repository):
+            article_repository.mark_status(article, "sent")
 
         db.commit()
 
