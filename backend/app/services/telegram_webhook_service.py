@@ -4,7 +4,7 @@ from typing import Any
 from telegram import ReplyKeyboardMarkup
 
 from app.repositories.user_repository import UserRepository
-from app.workers.telegram_bot import COMMAND_HELP_TEXT, COMMAND_KEYBOARD, WELCOME_TEXT
+from app.workers.telegram_bot import COMMAND_HELP_TEXT, COMMAND_KEYBOARD, WELCOME_TEXT, format_user_settings
 
 MessageSender = Callable[[int, str, ReplyKeyboardMarkup | None], Awaitable[None]]
 
@@ -17,6 +17,25 @@ def _get_message(update: dict[str, Any]) -> dict[str, Any] | None:
 def _get_command(text: str) -> str:
     command = text.strip().split(maxsplit=1)[0]
     return command.split("@", 1)[0].lower()
+
+
+def _get_args(text: str) -> list[str]:
+    parts = text.strip().split()
+    return parts[1:]
+
+
+def _parse_hour(value: str) -> int | None:
+    if not value.isdigit():
+        return None
+    hour = int(value)
+    return hour if 0 <= hour <= 23 else None
+
+
+def _parse_limit(value: str) -> int | None:
+    if not value.isdigit():
+        return None
+    limit = int(value)
+    return limit if 0 <= limit <= 50 else None
 
 
 async def handle_telegram_webhook_update(
@@ -41,6 +60,7 @@ async def handle_telegram_webhook_update(
     username = from_user.get("username")
     first_name = from_user.get("first_name")
     command = _get_command(text)
+    args = _get_args(text)
 
     if command == "/start":
         repository.upsert_active_user(
@@ -56,20 +76,49 @@ async def handle_telegram_webhook_update(
         await send_message(chat_id, COMMAND_HELP_TEXT, COMMAND_KEYBOARD)
         return True
 
-    if command == "/status":
+    if command in {"/status", "/settings"}:
         user = repository.get_by_telegram_user_id(chat_id)
         if user is None:
             await send_message(chat_id, "Kamu belum aktif. Ketik /start untuk mulai.", COMMAND_KEYBOARD)
         else:
-            await send_message(
-                chat_id,
-                (
-                    f"Status kamu: {user.status}\n"
-                    f"Quiet hours: {user.quiet_start_hour:02d}:00-{user.quiet_end_hour:02d}:00 WIB\n"
-                    f"Limit berita harian: {user.max_news_per_day}"
-                ),
-                COMMAND_KEYBOARD,
-            )
+            await send_message(chat_id, format_user_settings(user), COMMAND_KEYBOARD)
+        return True
+
+    if command == "/quiet":
+        if len(args) != 2:
+            await send_message(chat_id, "Format: /quiet 21 7", COMMAND_KEYBOARD)
+            return True
+
+        quiet_start_hour = _parse_hour(args[0])
+        quiet_end_hour = _parse_hour(args[1])
+        if quiet_start_hour is None or quiet_end_hour is None:
+            await send_message(chat_id, "Jam harus angka 0 sampai 23. Contoh: /quiet 21 7", COMMAND_KEYBOARD)
+            return True
+
+        user = repository.update_quiet_hours(chat_id, quiet_start_hour, quiet_end_hour)
+        repository.db.commit()
+        if user is None:
+            await send_message(chat_id, "Kamu belum aktif. Ketik /start untuk mulai.", COMMAND_KEYBOARD)
+        else:
+            await send_message(chat_id, format_user_settings(user), COMMAND_KEYBOARD)
+        return True
+
+    if command == "/limit":
+        if len(args) != 1:
+            await send_message(chat_id, "Format: /limit 10", COMMAND_KEYBOARD)
+            return True
+
+        max_news_per_day = _parse_limit(args[0])
+        if max_news_per_day is None:
+            await send_message(chat_id, "Limit harus angka 0 sampai 50. Contoh: /limit 10", COMMAND_KEYBOARD)
+            return True
+
+        user = repository.update_max_news_per_day(chat_id, max_news_per_day)
+        repository.db.commit()
+        if user is None:
+            await send_message(chat_id, "Kamu belum aktif. Ketik /start untuk mulai.", COMMAND_KEYBOARD)
+        else:
+            await send_message(chat_id, format_user_settings(user), COMMAND_KEYBOARD)
         return True
 
     if command == "/stop":

@@ -105,7 +105,7 @@ max_news_per_day = 10
 
 News tidak dikirim ke user saat quiet hours 21:00-07:00 WIB atau setelah user menerima 10 berita pada hari yang sama. Heroku Scheduler tetap berjalan tiap 10 menit; kode backend yang menentukan user mana yang boleh menerima pesan.
 
-Telegram command seperti `/start`, `/help`, `/status`, dan `/stop` diproses lewat webhook FastAPI:
+Telegram command seperti `/start`, `/help`, `/status`, `/settings`, `/quiet`, `/limit`, dan `/stop` diproses lewat webhook FastAPI:
 
 ```text
 /api/telegram/webhook/{TELEGRAM_WEBHOOK_SECRET}
@@ -515,10 +515,13 @@ Command yang tersedia:
 /start - Aktifkan bot
 /help - Lihat daftar command
 /status - Cek status subscribe
+/settings - Lihat pengaturan notifikasi
+/quiet - Atur jam senyap, contoh /quiet 21 7
+/limit - Atur batas berita harian, contoh /limit 10
 /stop - Nonaktifkan subscribe
 ```
 
-Balasan `/start` langsung berisi welcome message, penjelasan fungsi bot, disclaimer bahwa informasi bukan rekomendasi beli/jual, daftar command, dan tombol cepat untuk `/status`, `/help`, dan `/stop`. Saat worker start atau webhook diregister, command menu Telegram juga diregister otomatis dari kode Python.
+Balasan `/start` langsung berisi welcome message, penjelasan fungsi bot, disclaimer bahwa informasi bukan rekomendasi beli/jual, daftar command, dan tombol cepat untuk `/status`, `/settings`, `/help`, dan `/stop`. Saat worker start atau webhook diregister, command menu Telegram juga diregister otomatis dari kode Python.
 
 Kalau user sudah pernah klik **Start** sebelumnya, tombol Start besar biasanya tidak muncul lagi. Ketik `/start` manual untuk menjalankan ulang command start.
 
@@ -529,6 +532,9 @@ Catatan:
 - Worker ini tidak mengambil berita manual. Untuk deploy, berita dikirim otomatis dari scheduler setiap 10 menit dengan batas 5 artikel per cycle.
 - News dan announcement dikirim ke semua user dengan status `active`. User yang `/stop` berubah menjadi `inactive` dan tidak menerima broadcast.
 - `/status` menampilkan status user, quiet hours, dan limit berita harian.
+- `/settings` menampilkan preference user.
+- `/quiet 21 7` mengubah quiet hours menjadi 21:00-07:00 WIB.
+- `/limit 10` mengubah batas berita harian menjadi 10. Nilai valid 0 sampai 50.
 - UI command menu Telegram tidak perlu diatur manual lewat BotFather untuk development ini. Kode Python mendaftarkan command menu saat worker `telegram_bot` berhasil start.
 
 Cek user yang sudah `/start`:

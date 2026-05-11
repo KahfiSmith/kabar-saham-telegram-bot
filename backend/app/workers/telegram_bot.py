@@ -5,12 +5,16 @@ from telegram.ext import Application, CommandHandler, ContextTypes
 
 from app.core.config import settings
 from app.core.database import SessionLocal
+from app.models.telegram_user import TelegramUser
 from app.repositories.user_repository import UserRepository
 
 BOT_COMMANDS = [
     ("start", "Aktifkan bot"),
     ("help", "Lihat daftar command"),
     ("status", "Cek status subscribe"),
+    ("settings", "Lihat pengaturan notifikasi"),
+    ("quiet", "Atur jam senyap, contoh /quiet 21 7"),
+    ("limit", "Atur batas berita harian, contoh /limit 10"),
     ("stop", "Nonaktifkan subscribe"),
 ]
 
@@ -18,7 +22,7 @@ COMMAND_HELP_TEXT = "Command yang tersedia:\n" + "\n".join(
     f"/{command} - {description}" for command, description in BOT_COMMANDS
 )
 COMMAND_KEYBOARD = ReplyKeyboardMarkup(
-    [["/status", "/help"], ["/stop"]],
+    [["/status", "/settings"], ["/help", "/stop"]],
     resize_keyboard=True,
 )
 
@@ -58,6 +62,32 @@ def _get_first_name(update: Update) -> str | None:
     return update.effective_user.first_name
 
 
+def format_user_settings(user: TelegramUser) -> str:
+    return (
+        f"Status kamu: {user.status}\n"
+        f"Quiet hours: {user.quiet_start_hour:02d}:00-{user.quiet_end_hour:02d}:00 WIB\n"
+        f"Limit berita harian: {user.max_news_per_day}\n\n"
+        "Ubah quiet hours:\n"
+        "/quiet 21 7\n\n"
+        "Ubah limit berita harian:\n"
+        "/limit 10"
+    )
+
+
+def _parse_hour(value: str) -> int | None:
+    if not value.isdigit():
+        return None
+    hour = int(value)
+    return hour if 0 <= hour <= 23 else None
+
+
+def _parse_limit(value: str) -> int | None:
+    if not value.isdigit():
+        return None
+    limit = int(value)
+    return limit if 0 <= limit <= 50 else None
+
+
 async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     chat_id = _get_chat_id(update)
     if chat_id is None or update.effective_message is None:
@@ -94,14 +124,62 @@ async def status_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
         await update.effective_message.reply_text("Kamu belum aktif. Ketik /start untuk mulai.", reply_markup=COMMAND_KEYBOARD)
         return
 
-    await update.effective_message.reply_text(
-        (
-            f"Status kamu: {user.status}\n"
-            f"Quiet hours: {user.quiet_start_hour:02d}:00-{user.quiet_end_hour:02d}:00 WIB\n"
-            f"Limit berita harian: {user.max_news_per_day}"
-        ),
-        reply_markup=COMMAND_KEYBOARD,
-    )
+    await update.effective_message.reply_text(format_user_settings(user), reply_markup=COMMAND_KEYBOARD)
+
+
+async def settings_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    await status_command(update, context)
+
+
+async def quiet_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    chat_id = _get_chat_id(update)
+    if chat_id is None or update.effective_message is None:
+        return
+
+    if len(context.args) != 2:
+        await update.effective_message.reply_text("Format: /quiet 21 7", reply_markup=COMMAND_KEYBOARD)
+        return
+
+    quiet_start_hour = _parse_hour(context.args[0])
+    quiet_end_hour = _parse_hour(context.args[1])
+    if quiet_start_hour is None or quiet_end_hour is None:
+        await update.effective_message.reply_text("Jam harus angka 0 sampai 23. Contoh: /quiet 21 7", reply_markup=COMMAND_KEYBOARD)
+        return
+
+    with SessionLocal() as db:
+        user = UserRepository(db).update_quiet_hours(chat_id, quiet_start_hour, quiet_end_hour)
+        db.commit()
+
+    if user is None:
+        await update.effective_message.reply_text("Kamu belum aktif. Ketik /start untuk mulai.", reply_markup=COMMAND_KEYBOARD)
+        return
+
+    await update.effective_message.reply_text(format_user_settings(user), reply_markup=COMMAND_KEYBOARD)
+
+
+async def limit_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    chat_id = _get_chat_id(update)
+    if chat_id is None or update.effective_message is None:
+        return
+
+    if len(context.args) != 1:
+        await update.effective_message.reply_text("Format: /limit 10", reply_markup=COMMAND_KEYBOARD)
+        return
+
+    max_news_per_day = _parse_limit(context.args[0])
+    if max_news_per_day is None:
+        await update.effective_message.reply_text("Limit harus angka 0 sampai 50. Contoh: /limit 10", reply_markup=COMMAND_KEYBOARD)
+        return
+
+    with SessionLocal() as db:
+        user = UserRepository(db).update_max_news_per_day(chat_id, max_news_per_day)
+        db.commit()
+
+    if user is None:
+        await update.effective_message.reply_text("Kamu belum aktif. Ketik /start untuk mulai.", reply_markup=COMMAND_KEYBOARD)
+        return
+
+    await update.effective_message.reply_text(format_user_settings(user), reply_markup=COMMAND_KEYBOARD)
 
 
 async def stop_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -134,6 +212,9 @@ def build_application() -> Application:
     application.add_handler(CommandHandler("start", start_command))
     application.add_handler(CommandHandler("help", help_command))
     application.add_handler(CommandHandler("status", status_command))
+    application.add_handler(CommandHandler("settings", settings_command))
+    application.add_handler(CommandHandler("quiet", quiet_command))
+    application.add_handler(CommandHandler("limit", limit_command))
     application.add_handler(CommandHandler("stop", stop_command))
     application.add_error_handler(error_handler)
     return application

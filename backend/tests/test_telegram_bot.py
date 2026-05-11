@@ -16,6 +16,9 @@ def test_welcome_message_lists_available_commands() -> None:
     assert "/start" in WELCOME_TEXT
     assert "/help" in WELCOME_TEXT
     assert "/status" in WELCOME_TEXT
+    assert "/settings" in WELCOME_TEXT
+    assert "/quiet" in WELCOME_TEXT
+    assert "/limit" in WELCOME_TEXT
     assert "/stop" in WELCOME_TEXT
     assert COMMAND_HELP_TEXT in WELCOME_TEXT
 
@@ -105,3 +108,44 @@ async def test_telegram_webhook_start_saves_user_and_replies() -> None:
     assert user.status == "active"
     assert user.username == "newuser"
     assert sent_messages == [(456, WELCOME_TEXT)]
+
+
+@pytest.mark.asyncio
+async def test_telegram_webhook_updates_quiet_hours_and_limit() -> None:
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    Session = sessionmaker(bind=engine)
+    sent_messages: list[tuple[int, str]] = []
+
+    async def fake_sender(chat_id, text, reply_markup):
+        sent_messages.append((chat_id, text))
+
+    with Session() as db:
+        repository = UserRepository(db)
+        repository.upsert_active_user(telegram_user_id=456, username="newuser", first_name="New")
+        db.commit()
+
+        quiet_handled = await handle_telegram_webhook_update(
+            {"message": {"chat": {"id": 456}, "from": {"username": "newuser"}, "text": "/quiet 22 6"}},
+            repository,
+            fake_sender,
+        )
+        limit_handled = await handle_telegram_webhook_update(
+            {"message": {"chat": {"id": 456}, "from": {"username": "newuser"}, "text": "/limit 5"}},
+            repository,
+            fake_sender,
+        )
+        user = repository.get_by_telegram_user_id(456)
+
+    assert quiet_handled is True
+    assert limit_handled is True
+    assert user is not None
+    assert user.quiet_start_hour == 22
+    assert user.quiet_end_hour == 6
+    assert user.max_news_per_day == 5
+    assert "Quiet hours: 22:00-06:00 WIB" in sent_messages[-2][1]
+    assert "Limit berita harian: 5" in sent_messages[-1][1]

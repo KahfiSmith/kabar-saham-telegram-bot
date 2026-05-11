@@ -66,6 +66,27 @@ class UserRepository:
         self.db.flush()
         return user
 
+    def update_quiet_hours(self, telegram_user_id: int, quiet_start_hour: int, quiet_end_hour: int) -> TelegramUser | None:
+        user = self.get_by_telegram_user_id(telegram_user_id)
+        if user is None:
+            return None
+
+        user.quiet_start_hour = quiet_start_hour
+        user.quiet_end_hour = quiet_end_hour
+        user.last_active_at = datetime.now(UTC)
+        self.db.flush()
+        return user
+
+    def update_max_news_per_day(self, telegram_user_id: int, max_news_per_day: int) -> TelegramUser | None:
+        user = self.get_by_telegram_user_id(telegram_user_id)
+        if user is None:
+            return None
+
+        user.max_news_per_day = max_news_per_day
+        user.last_active_at = datetime.now(UTC)
+        self.db.flush()
+        return user
+
     def count(self) -> int:
         return self.db.scalar(select(func.count()).select_from(TelegramUser)) or 0
 
