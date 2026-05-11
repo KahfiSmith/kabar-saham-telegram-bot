@@ -95,6 +95,16 @@ heroku run "python -m app.workers.run_once --send-limit 5" -a kabar-saham-api
 
 Telegram sender hanya mengirim artikel `pending` dalam 24 jam terakhir. Untuk RSS, waktu efektif memakai `published_at`. Untuk scraper yang tidak punya `published_at`, waktu efektif memakai `collected_at`. Artikel pending yang lebih lama akan ditandai `skipped` saat sender berjalan.
 
+Setiap user Telegram memiliki preference default:
+
+```text
+quiet_start_hour = 21
+quiet_end_hour = 7
+max_news_per_day = 10
+```
+
+News tidak dikirim ke user saat quiet hours 21:00-07:00 WIB atau setelah user menerima 10 berita pada hari yang sama. Heroku Scheduler tetap berjalan tiap 10 menit; kode backend yang menentukan user mana yang boleh menerima pesan.
+
 Telegram command seperti `/start`, `/help`, `/status`, dan `/stop` diproses lewat webhook FastAPI:
 
 ```text
@@ -407,6 +417,13 @@ TELEGRAM_CHAT_ID=123456789
 
 Untuk pengiriman normal, news dan announcement dikirim ke semua user Telegram dengan status `active` di dashboard Users. User menjadi active setelah mengetik `/start` ke bot.
 
+Default preference user baru:
+
+```text
+Quiet hours: 21:00-07:00 WIB
+Limit berita harian: 10
+```
+
 Untuk channel:
 
 - Tambahkan bot sebagai admin channel.
@@ -464,6 +481,9 @@ Sender Telegram hanya mengirim artikel yang masih baru:
 - waktu efektif dalam 24 jam terakhir
 - RSS memakai `published_at`; scraper tanpa `published_at` memakai `collected_at`
 - jumlah kirim mengikuti `--limit`
+- user target harus `active`
+- user target tidak sedang quiet hours
+- user target belum mencapai `max_news_per_day`
 
 Artikel pending yang lebih lama dari 24 jam akan diubah menjadi `skipped` agar antrean tidak menumpuk berita lama.
 
@@ -508,6 +528,7 @@ Catatan:
 - Di Heroku, command bot diproses lewat webhook FastAPI sehingga tidak perlu worker polling 24 jam.
 - Worker ini tidak mengambil berita manual. Untuk deploy, berita dikirim otomatis dari scheduler setiap 10 menit dengan batas 5 artikel per cycle.
 - News dan announcement dikirim ke semua user dengan status `active`. User yang `/stop` berubah menjadi `inactive` dan tidak menerima broadcast.
+- `/status` menampilkan status user, quiet hours, dan limit berita harian.
 - UI command menu Telegram tidak perlu diatur manual lewat BotFather untuk development ini. Kode Python mendaftarkan command menu saat worker `telegram_bot` berhasil start.
 
 Cek user yang sudah `/start`:
