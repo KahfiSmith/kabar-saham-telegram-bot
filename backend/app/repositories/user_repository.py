@@ -42,6 +42,9 @@ class UserRepository:
                 joined_at=now,
                 last_active_at=now,
                 status="active",
+                quiet_start_hour=21,
+                quiet_end_hour=7,
+                max_news_per_day=10,
             )
             self.db.add(user)
         else:
