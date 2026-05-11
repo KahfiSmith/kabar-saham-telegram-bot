@@ -12,13 +12,15 @@ export function UsersTable({ users, loading }: { users: TelegramUser[]; loading:
             <th className="px-4 py-3">Telegram ID</th>
             <th className="px-4 py-3">Name</th>
             <th className="px-4 py-3">Joined</th>
+            <th className="px-4 py-3">Quiet Hours</th>
+            <th className="px-4 py-3">Daily Limit</th>
             <th className="px-4 py-3">Status</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-line">
           {loading || users.length === 0 ? (
             <tr>
-              <td className="px-4 py-4 text-muted" colSpan={5}>
+              <td className="px-4 py-4 text-muted" colSpan={7}>
                 {loading ? "Loading users..." : "Belum ada user."}
               </td>
             </tr>
@@ -29,6 +31,10 @@ export function UsersTable({ users, loading }: { users: TelegramUser[]; loading:
                 <td className="px-4 py-3">{user.telegram_user_id}</td>
                 <td className="px-4 py-3">{user.first_name ?? "-"}</td>
                 <td className="px-4 py-3 text-muted">{formatDateTime(user.joined_at)}</td>
+                <td className="px-4 py-3 text-muted">
+                  {String(user.quiet_start_hour).padStart(2, "0")}:00-{String(user.quiet_end_hour).padStart(2, "0")}:00
+                </td>
+                <td className="px-4 py-3 text-muted">{user.max_news_per_day}</td>
                 <td className="px-4 py-3">
                   <StatusBadge status={user.status} />
                 </td>
