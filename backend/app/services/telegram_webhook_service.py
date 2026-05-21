@@ -35,7 +35,7 @@ def _parse_limit(value: str) -> int | None:
     if not value.isdigit():
         return None
     limit = int(value)
-    return limit if 0 <= limit <= 50 else None
+    return limit if 1 <= limit <= 720 else None
 
 
 async def handle_telegram_webhook_update(
@@ -110,7 +110,7 @@ async def handle_telegram_webhook_update(
 
         max_news_per_day = _parse_limit(args[0])
         if max_news_per_day is None:
-            await send_message(chat_id, "Limit harus angka 0 sampai 50. Contoh: /limit 10", COMMAND_KEYBOARD)
+            await send_message(chat_id, "Limit harus angka 1 sampai 720. Contoh: /limit 10", COMMAND_KEYBOARD)
             return True
 
         user = repository.update_max_news_per_day(chat_id, max_news_per_day)

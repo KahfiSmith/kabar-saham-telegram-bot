@@ -85,7 +85,7 @@ def _parse_limit(value: str) -> int | None:
     if not value.isdigit():
         return None
     limit = int(value)
-    return limit if 0 <= limit <= 50 else None
+    return limit if 1 <= limit <= 720 else None
 
 
 async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -168,7 +168,7 @@ async def limit_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
 
     max_news_per_day = _parse_limit(context.args[0])
     if max_news_per_day is None:
-        await update.effective_message.reply_text("Limit harus angka 0 sampai 50. Contoh: /limit 10", reply_markup=COMMAND_KEYBOARD)
+        await update.effective_message.reply_text("Limit harus angka 1 sampai 720. Contoh: /limit 10", reply_markup=COMMAND_KEYBOARD)
         return
 
     with SessionLocal() as db:
