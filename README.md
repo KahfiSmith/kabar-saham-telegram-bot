@@ -103,7 +103,7 @@ quiet_end_hour = 7
 max_news_per_day = 10
 ```
 
-News tidak dikirim ke user saat quiet hours 21:00-07:00 WIB atau setelah user menerima 10 berita pada hari yang sama. Heroku Scheduler tetap berjalan tiap 10 menit; kode backend yang menentukan user mana yang boleh menerima pesan.
+News tidak dikirim ke user saat quiet hours 21:00-07:00 WIB atau setelah user menerima limit berita hariannya. Default limit adalah 10 berita per hari. Maksimum limit adalah 720 berita per hari, sesuai kapasitas scheduler saat ini: 5 berita tiap 10 menit. Heroku Scheduler tetap berjalan tiap 10 menit; kode backend yang menentukan user mana yang boleh menerima pesan.
 
 Telegram command seperti `/start`, `/help`, `/status`, `/settings`, `/quiet`, `/limit`, dan `/stop` diproses lewat webhook FastAPI:
 
@@ -534,7 +534,8 @@ Catatan:
 - `/status` menampilkan status user, quiet hours, dan limit berita harian.
 - `/settings` menampilkan preference user.
 - `/quiet 21 7` mengubah quiet hours menjadi 21:00-07:00 WIB.
-- `/limit 10` mengubah batas berita harian menjadi 10. Nilai valid 0 sampai 50.
+- `/limit 10` mengubah batas berita harian menjadi 10. Nilai valid 1 sampai 720.
+- Preference user juga bisa diubah dari dashboard Users. Perubahan tersimpan di database dan dipakai oleh scheduler berikutnya tanpa perlu register webhook ulang.
 - UI command menu Telegram tidak perlu diatur manual lewat BotFather untuk development ini. Kode Python mendaftarkan command menu saat worker `telegram_bot` berhasil start.
 
 Cek user yang sudah `/start`:

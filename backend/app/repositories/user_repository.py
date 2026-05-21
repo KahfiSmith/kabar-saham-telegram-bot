@@ -4,6 +4,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.telegram_user import TelegramUser
+from app.schemas.telegram_user import TelegramUserPreferenceUpdate
 
 
 class UserRepository:
@@ -24,6 +25,9 @@ class UserRepository:
 
     def get_by_telegram_user_id(self, telegram_user_id: int) -> TelegramUser | None:
         return self.db.scalar(select(TelegramUser).where(TelegramUser.telegram_user_id == telegram_user_id).limit(1))
+
+    def get(self, user_id: int) -> TelegramUser | None:
+        return self.db.get(TelegramUser, user_id)
 
     def upsert_active_user(
         self,
@@ -83,6 +87,18 @@ class UserRepository:
             return None
 
         user.max_news_per_day = max_news_per_day
+        user.last_active_at = datetime.now(UTC)
+        self.db.flush()
+        return user
+
+    def update_preferences(self, user_id: int, payload: TelegramUserPreferenceUpdate) -> TelegramUser | None:
+        user = self.get(user_id)
+        if user is None:
+            return None
+
+        user.quiet_start_hour = payload.quiet_start_hour
+        user.quiet_end_hour = payload.quiet_end_hour
+        user.max_news_per_day = payload.max_news_per_day
         user.last_active_at = datetime.now(UTC)
         self.db.flush()
         return user

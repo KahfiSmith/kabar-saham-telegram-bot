@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class TelegramUserRead(BaseModel):
@@ -25,3 +25,9 @@ class UserStatsRead(BaseModel):
     active_users: int
     idle_users: int
     inactive_users: int
+
+
+class TelegramUserPreferenceUpdate(BaseModel):
+    quiet_start_hour: int = Field(ge=0, le=23)
+    quiet_end_hour: int = Field(ge=0, le=23)
+    max_news_per_day: int = Field(ge=1, le=720)
