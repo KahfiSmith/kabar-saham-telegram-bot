@@ -531,8 +531,8 @@ Catatan:
 - Di Heroku, command bot diproses lewat webhook FastAPI sehingga tidak perlu worker polling 24 jam.
 - Worker ini tidak mengambil berita manual. Untuk deploy, berita dikirim otomatis dari scheduler setiap 10 menit dengan batas 5 artikel per cycle.
 - News dan announcement dikirim ke semua user dengan status `active`. User yang `/stop` berubah menjadi `inactive` dan tidak menerima broadcast.
-- `/status` menampilkan status user, quiet hours, dan limit berita harian.
-- `/settings` menampilkan preference user.
+- `/status` menampilkan status subscribe user: active atau inactive.
+- `/settings` menampilkan preference notifikasi user tanpa status subscribe.
 - `/quiet 21 7` mengubah quiet hours menjadi 21:00-07:00 WIB.
 - `/limit 10` mengubah batas berita harian menjadi 10. Nilai valid 1 sampai 720.
 - Preference user juga bisa diubah dari dashboard Users. Perubahan tersimpan di database dan dipakai oleh scheduler berikutnya tanpa perlu register webhook ulang.

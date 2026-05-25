@@ -4,7 +4,13 @@ from typing import Any
 from telegram import ReplyKeyboardMarkup
 
 from app.repositories.user_repository import UserRepository
-from app.workers.telegram_bot import COMMAND_HELP_TEXT, COMMAND_KEYBOARD, WELCOME_TEXT, format_user_settings
+from app.workers.telegram_bot import (
+    COMMAND_HELP_TEXT,
+    COMMAND_KEYBOARD,
+    WELCOME_TEXT,
+    format_user_settings,
+    format_user_status,
+)
 
 MessageSender = Callable[[int, str, ReplyKeyboardMarkup | None], Awaitable[None]]
 
@@ -76,7 +82,15 @@ async def handle_telegram_webhook_update(
         await send_message(chat_id, COMMAND_HELP_TEXT, COMMAND_KEYBOARD)
         return True
 
-    if command in {"/status", "/settings"}:
+    if command == "/status":
+        user = repository.get_by_telegram_user_id(chat_id)
+        if user is None:
+            await send_message(chat_id, "Kamu belum aktif. Ketik /start untuk mulai.", COMMAND_KEYBOARD)
+        else:
+            await send_message(chat_id, format_user_status(user), COMMAND_KEYBOARD)
+        return True
+
+    if command == "/settings":
         user = repository.get_by_telegram_user_id(chat_id)
         if user is None:
             await send_message(chat_id, "Kamu belum aktif. Ketik /start untuk mulai.", COMMAND_KEYBOARD)

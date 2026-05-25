@@ -64,7 +64,6 @@ def _get_first_name(update: Update) -> str | None:
 
 def format_user_settings(user: TelegramUser) -> str:
     return (
-        f"Status kamu: {user.status}\n"
         f"Quiet hours: {user.quiet_start_hour:02d}:00-{user.quiet_end_hour:02d}:00 WIB\n"
         f"Limit berita harian: {user.max_news_per_day}\n\n"
         "Ubah quiet hours:\n"
@@ -72,6 +71,11 @@ def format_user_settings(user: TelegramUser) -> str:
         "Ubah limit berita harian:\n"
         "/limit 10"
     )
+
+
+def format_user_status(user: TelegramUser) -> str:
+    status_label = "active" if user.status == "active" else "inactive"
+    return f"Status subscribe kamu: {status_label}"
 
 
 def _parse_hour(value: str) -> int | None:
@@ -124,11 +128,22 @@ async def status_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
         await update.effective_message.reply_text("Kamu belum aktif. Ketik /start untuk mulai.", reply_markup=COMMAND_KEYBOARD)
         return
 
-    await update.effective_message.reply_text(format_user_settings(user), reply_markup=COMMAND_KEYBOARD)
+    await update.effective_message.reply_text(format_user_status(user), reply_markup=COMMAND_KEYBOARD)
 
 
 async def settings_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    await status_command(update, context)
+    chat_id = _get_chat_id(update)
+    if chat_id is None or update.effective_message is None:
+        return
+
+    with SessionLocal() as db:
+        user = UserRepository(db).get_by_telegram_user_id(chat_id)
+
+    if user is None:
+        await update.effective_message.reply_text("Kamu belum aktif. Ketik /start untuk mulai.", reply_markup=COMMAND_KEYBOARD)
+        return
+
+    await update.effective_message.reply_text(format_user_settings(user), reply_markup=COMMAND_KEYBOARD)
 
 
 async def quiet_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:

@@ -111,6 +111,66 @@ async def test_telegram_webhook_start_saves_user_and_replies() -> None:
 
 
 @pytest.mark.asyncio
+async def test_telegram_webhook_status_only_returns_subscription_status() -> None:
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    Session = sessionmaker(bind=engine)
+    sent_messages: list[tuple[int, str]] = []
+
+    async def fake_sender(chat_id, text, reply_markup):
+        sent_messages.append((chat_id, text))
+
+    with Session() as db:
+        repository = UserRepository(db)
+        repository.upsert_active_user(telegram_user_id=456, username="newuser", first_name="New")
+        db.commit()
+
+        handled = await handle_telegram_webhook_update(
+            {"message": {"chat": {"id": 456}, "from": {"username": "newuser"}, "text": "/status"}},
+            repository,
+            fake_sender,
+        )
+
+    assert handled is True
+    assert sent_messages == [(456, "Status subscribe kamu: active")]
+
+
+@pytest.mark.asyncio
+async def test_telegram_webhook_settings_only_returns_notification_preferences() -> None:
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    Session = sessionmaker(bind=engine)
+    sent_messages: list[tuple[int, str]] = []
+
+    async def fake_sender(chat_id, text, reply_markup):
+        sent_messages.append((chat_id, text))
+
+    with Session() as db:
+        repository = UserRepository(db)
+        repository.upsert_active_user(telegram_user_id=456, username="newuser", first_name="New")
+        db.commit()
+
+        handled = await handle_telegram_webhook_update(
+            {"message": {"chat": {"id": 456}, "from": {"username": "newuser"}, "text": "/settings"}},
+            repository,
+            fake_sender,
+        )
+
+    assert handled is True
+    assert "Status subscribe" not in sent_messages[0][1]
+    assert "Quiet hours: 21:00-07:00 WIB" in sent_messages[0][1]
+    assert "Limit berita harian: 10" in sent_messages[0][1]
+
+
+@pytest.mark.asyncio
 async def test_telegram_webhook_updates_quiet_hours_and_limit() -> None:
     engine = create_engine(
         "sqlite://",
