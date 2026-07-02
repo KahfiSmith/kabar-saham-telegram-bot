@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     telegram_use_polling: bool = True
     telegram_webhook_secret: str = ""
 
-    news_fetch_interval_minutes: int = Field(default=10, ge=1)
+    news_fetch_interval_minutes: int = Field(default=30, ge=1)
     news_retention_days: int = Field(default=7, ge=1)
     announcement_check_interval_minutes: int = Field(default=1, ge=1)
     app_base_url: str = ""

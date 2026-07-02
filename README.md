@@ -58,7 +58,7 @@ Set config vars:
 
 ```bash
 heroku config:set TELEGRAM_BOT_TOKEN=token_bot_kamu -a kabar-saham-api
-heroku config:set NEWS_FETCH_INTERVAL_MINUTES=10 -a kabar-saham-api
+heroku config:set NEWS_FETCH_INTERVAL_MINUTES=30 -a kabar-saham-api
 heroku config:set NEWS_RETENTION_DAYS=7 -a kabar-saham-api
 heroku config:set FRONTEND_ORIGINS=http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001 -a kabar-saham-api
 heroku config:set APP_BASE_URL=https://kabar-saham-api-5112a53f8769.herokuapp.com -a kabar-saham-api
@@ -168,7 +168,7 @@ TELEGRAM_CHAT_ID=your_test_chat_id
 TELEGRAM_USE_POLLING=true
 TELEGRAM_WEBHOOK_SECRET=change_this_to_a_random_secret
 
-NEWS_FETCH_INTERVAL_MINUTES=10
+NEWS_FETCH_INTERVAL_MINUTES=30
 NEWS_RETENTION_DAYS=7
 ANNOUNCEMENT_CHECK_INTERVAL_MINUTES=1
 APP_BASE_URL=http://localhost:8000
