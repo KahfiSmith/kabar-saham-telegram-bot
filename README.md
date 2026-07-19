@@ -10,7 +10,6 @@ Pastikan sudah tersedia:
 - Node.js 22+
 - npm
 - Docker dan Docker Compose
-- Heroku CLI, jika ingin deploy backend ke Heroku
 
 Struktur utama:
 
@@ -20,77 +19,6 @@ kabar-saham-telegram-bot/
 ├── frontend/
 ├── README.md
 └── README_kabar_saham_bot.md
-```
-
-## Deploy Backend Saja ke Heroku
-
-Project ini adalah monorepo. Untuk Heroku, deploy hanya isi folder `backend` sebagai aplikasi Python.
-
-File deploy Heroku ada di:
-
-```text
-backend/Procfile
-backend/.python-version
-backend/requirements.txt
-```
-
-`backend/Procfile` menjalankan API FastAPI:
-
-```Procfile
-web: uvicorn app.main:app --host 0.0.0.0 --port $PORT
-```
-
-Setelah app Heroku dibuat dan remote sudah terhubung:
-
-```bash
-heroku git:remote -a kabar-saham-api
-```
-
-Tambahkan Postgres:
-
-```bash
-heroku addons:create heroku-postgresql:essential-0 -a kabar-saham-api
-```
-
-Heroku akan membuat `DATABASE_URL` otomatis. Backend sudah menyesuaikan format URL Heroku `postgres://` ke driver SQLAlchemy `postgresql+psycopg://`, jadi tidak perlu mengubah `DATABASE_URL` manual.
-
-Set config vars:
-
-```bash
-heroku config:set TELEGRAM_BOT_TOKEN=token_bot_kamu -a kabar-saham-api
-heroku config:set NEWS_FETCH_INTERVAL_MINUTES=30 -a kabar-saham-api
-heroku config:set NEWS_RETENTION_DAYS=7 -a kabar-saham-api
-heroku config:set FRONTEND_ORIGINS=http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001 -a kabar-saham-api
-heroku config:set APP_BASE_URL=https://kabar-saham-api-5112a53f8769.herokuapp.com -a kabar-saham-api
-heroku config:set TELEGRAM_WEBHOOK_SECRET=secret_random_kamu -a kabar-saham-api
-```
-
-Deploy folder backend saja dari root repo:
-
-```bash
-git subtree push --prefix backend heroku master
-```
-
-Setelah deploy, jalankan migration dan seed:
-
-```bash
-heroku run "alembic upgrade head" -a kabar-saham-api
-heroku run "python -m app.workers.seed_sources" -a kabar-saham-api
-heroku run "python -m app.workers.set_telegram_webhook" -a kabar-saham-api
-```
-
-Test API:
-
-```text
-https://kabar-saham-api.herokuapp.com/health
-https://kabar-saham-api.herokuapp.com/docs
-https://kabar-saham-api.herokuapp.com/api/news
-```
-
-Ambil dan kirim berita sekali dari Heroku:
-
-```bash
-heroku run "python -m app.workers.run_once --send-limit 5" -a kabar-saham-api
 ```
 
 Telegram sender hanya mengirim artikel `pending` dalam 24 jam terakhir. Untuk RSS, waktu efektif memakai `published_at`. Untuk scraper yang tidak punya `published_at`, waktu efektif memakai `collected_at`. Artikel pending yang lebih lama akan ditandai `skipped` saat sender berjalan.
@@ -103,7 +31,7 @@ quiet_end_hour = 7
 max_news_per_day = 10
 ```
 
-News tidak dikirim ke user saat quiet hours 21:00-07:00 WIB atau setelah user menerima limit berita hariannya. Default limit adalah 10 berita per hari. Maksimum limit adalah 720 berita per hari, sesuai kapasitas scheduler saat ini: 5 berita tiap 10 menit. Heroku Scheduler tetap berjalan tiap 10 menit; kode backend yang menentukan user mana yang boleh menerima pesan.
+News tidak dikirim ke user saat quiet hours 21:00-07:00 WIB atau setelah user menerima limit berita hariannya. Default limit adalah 10 berita per hari. Maksimum limit adalah 720 berita per hari, sesuai kapasitas scheduler saat ini: 5 berita tiap 10 menit. Scheduler tetap berjalan tiap 10 menit; kode backend yang menentukan user mana yang boleh menerima pesan.
 
 Telegram command seperti `/start`, `/help`, `/status`, `/settings`, `/quiet`, `/limit`, dan `/stop` diproses lewat webhook FastAPI:
 
@@ -114,12 +42,6 @@ Telegram command seperti `/start`, `/help`, `/status`, `/settings`, `/quiet`, `/
 Setelah `set_telegram_webhook` berhasil, user Telegram lain bisa mengetik `/start` tanpa menjalankan worker polling 24 jam.
 
 Untuk update backend berikutnya, commit perubahan lalu deploy ulang:
-
-```bash
-git add .
-git commit -m "Update backend"
-git subtree push --prefix backend heroku master
-```
 
 ## 1. Setup Backend
 
@@ -528,7 +450,7 @@ Kalau user sudah pernah klik **Start** sebelumnya, tombol Start besar biasanya t
 Catatan:
 
 - Command bot diatur di kode Python: `backend/app/workers/telegram_bot.py`.
-- Di Heroku, command bot diproses lewat webhook FastAPI sehingga tidak perlu worker polling 24 jam.
+- Command bot diproses lewat webhook FastAPI sehingga tidak perlu worker polling 24 jam.
 - Worker ini tidak mengambil berita manual. Untuk deploy, berita dikirim otomatis dari scheduler setiap 10 menit dengan batas 5 artikel per cycle.
 - News dan announcement dikirim ke semua user dengan status `active`. User yang `/stop` berubah menjadi `inactive` dan tidak menerima broadcast.
 - `/status` menampilkan status subscribe user: active atau inactive.
@@ -689,12 +611,6 @@ Frontend membaca backend API dari `frontend/.env.local`:
 
 ```env
 NEXT_PUBLIC_API_BASE_URL=http://localhost:8000
-```
-
-Untuk memakai backend Heroku dari frontend lokal:
-
-```env
-NEXT_PUBLIC_API_BASE_URL=https://kabar-saham-api-5112a53f8769.herokuapp.com
 ```
 
 Frontend otomatis menambahkan `/api`, jadi env boleh memakai domain root backend. Setelah mengubah `.env.local`, restart `npm run dev`.
