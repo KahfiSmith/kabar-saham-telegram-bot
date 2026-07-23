@@ -4,18 +4,78 @@ services:
     container_name: kabar-saham-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_DB: kabar_saham
-      POSTGRES_USER: kabar_saham
-      POSTGRES_PASSWORD: kahfismith
+      POSTGRES_DB: ${POSTGRES_DB:-kabar_saham}
+      POSTGRES_USER: ${POSTGRES_USER:-kabar_saham}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kahfismith}
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U kabar_saham -d kabar_saham"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-kabar_saham} -d ${POSTGRES_DB:-kabar_saham}"]
       interval: 10s
       timeout: 5s
       retries: 5
+
+  api:
+    build: 
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: kabar-saham-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - ./backend/.env
+    environment:
+      - DATABASE_URL=postgresql+psycopg://${POSTGRES_USER:-kabar_saham}:${POSTGRES_PASSWORD:-kahfismith}@postgres:5432/${POSTGRES_DB:-kabar_saham}
+    ports:
+      - "8000:8000"
+    command: sh -c "alembic upgrade head && python -m app.workers.seed_sources && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+
+  scheduler:
+    build: 
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: kabar-saham-scheduler
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - ./backend/.env
+    environment:
+      - DATABASE_URL=postgresql+psycopg://${POSTGRES_USER:-kabar_saham}:${POSTGRES_PASSWORD:-kahfismith}@postgres:5432/${POSTGRES_DB:-kabar_saham}
+    command: python -m app.workers.scheduler --run-immediately --interval-minutes 10 --send-limit 5
+
+  telegram_bot:
+    build: 
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: kabar-saham-telegram-bot
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - ./backend/.env
+    environment:
+      - DATABASE_URL=postgresql+psycopg://${POSTGRES_USER:-kabar_saham}:${POSTGRES_PASSWORD:-kahfismith}@postgres:5432/${POSTGRES_DB:-kabar_saham}
+    command: python -m app.workers.telegram_bot
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: kabar-saham-frontend
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_API_BASE_URL=http://localhost:8000
 
 volumes:
   postgres_data:

@@ -105,7 +105,28 @@ Catatan:
 - Image PostgreSQL yang dipakai: `postgres:16-alpine`.
 - Data database tersimpan di Docker volume `postgres_data`.
 
-## 3. Setup Database PostgreSQL
+## 3. Deployment via Docker Compose
+
+Jalankan seluruh stack (Database, API, Scheduler, dan Frontend) dengan satu perintah:
+
+```bash
+docker compose up -d
+```
+
+Ini otomatis:
+1. Build image backend (`kabar-saham-api`, `kabar-saham-scheduler`) dan frontend (`kabar-saham-frontend`).
+2. Menjalankan migrasi database (`alembic upgrade head`) & seed sources awal.
+3. Menjalankan scheduler fetch & send Telegram tiap 10 menit.
+4. Menjalankan Frontend Next.js di port 3000 dan Backend FastAPI di port 8000.
+
+Cek log semua layanan:
+```bash
+docker compose logs -f
+```
+
+*(Catatan: panduan di bawah ini adalah untuk menjalankan komponen secara terpisah atau untuk proses development/manual).*
+
+## 4. Setup Database PostgreSQL Manual
 
 Dari root project, jalankan container database:
 
@@ -428,7 +449,7 @@ Worker ini membuat bot bisa menerima command dari Telegram. Saat user mengetik `
 Jalankan dari folder `backend`:
 
 ```bash
-python -m app.workers.telegram_bot
+
 ```
 
 Command yang tersedia:
@@ -685,7 +706,7 @@ Telegram bot command worker di terminal lain:
 ```bash
 cd "/home/kahfismith/Kahfi/Project/Web Developement/kabar-saham-telegram-bot/backend"
 source .venv/bin/activate
-python -m app.workers.telegram_bot
+
 ```
 
 ## 16. Checks
