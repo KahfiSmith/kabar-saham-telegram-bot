@@ -4,7 +4,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.api.deps import get_db
+from app.api.deps import get_db, get_current_admin
 from app.core.database import Base
 from app.main import app
 from app.models import Article, TelegramUser
@@ -46,7 +46,11 @@ async def test_list_news_returns_paginated_response() -> None:
         with Session() as db:
             yield db
 
+    async def override_get_current_admin():
+        return "admin"
+
     app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[get_current_admin] = override_get_current_admin
     try:
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
@@ -87,7 +91,11 @@ async def test_update_user_preferences() -> None:
         with Session() as db:
             yield db
 
+    async def override_get_current_admin():
+        return "admin"
+
     app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[get_current_admin] = override_get_current_admin
     try:
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:

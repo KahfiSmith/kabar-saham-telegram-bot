@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from typing import Any, Union
+import secrets
 from jose import jwt
 from app.core.config import settings
 
@@ -15,3 +16,6 @@ def create_access_token(
     to_encode = {"exp": expire, "sub": str(subject)}
     encoded_jwt = jwt.encode(to_encode, settings.jwt_secret, algorithm=settings.jwt_algorithm)
     return encoded_jwt
+
+def constant_time_equals(val1: str, val2: str) -> bool:
+    return secrets.compare_digest(val1.encode("utf-8"), val2.encode("utf-8"))
