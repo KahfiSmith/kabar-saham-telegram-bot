@@ -1,13 +1,23 @@
-from collections.abc import AsyncGenerator
+from fastapi import Depends, HTTPException, status
+from fastapi.security import OAuth2PasswordBearer
+from jose import JWTError, jwt
+from app.core.config import settings
 
-from sqlalchemy.orm import Session
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl=f"{settings.api_v1_prefix}/auth/login")
 
-from app.core.database import SessionLocal
-
-
-async def get_db() -> AsyncGenerator[Session, None]:
-    db = SessionLocal()
+def get_current_admin(token: str = Depends(oauth2_scheme)) -> str:
+    credentials_exception = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Could not validate credentials",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
     try:
-        yield db
-    finally:
-        db.close()
+        payload = jwt.decode(
+            token, settings.jwt_secret, algorithms=[settings.jwt_algorithm]
+        )
+        username: str | None = payload.get("sub")
+        if username is None or username != "admin":
+            raise credentials_exception
+    except JWTError:
+        raise credentials_exception
+    return username

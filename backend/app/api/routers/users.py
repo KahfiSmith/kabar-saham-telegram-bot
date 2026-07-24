@@ -1,11 +1,11 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_db
-from app.schemas.telegram_user import TelegramUserPreferenceUpdate, TelegramUserRead, UserStatsRead
-from app.services.user_service import UserService
+from app.api.deps import get_db, get_current_admin
+from app.schemas.users import TelegramUserRead, UserStatsRead
+from app.services.users import UserService
 
-router = APIRouter(prefix="/users", tags=["users"])
+router = APIRouter(prefix="/users", tags=["users"], dependencies=[Depends(get_current_admin)])
 
 
 @router.get("", response_model=list[TelegramUserRead])

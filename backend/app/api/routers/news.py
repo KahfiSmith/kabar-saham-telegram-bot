@@ -1,11 +1,11 @@
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_db
-from app.schemas.article import ArticlePageRead, ArticleRead
-from app.services.article_service import ArticleService
+from app.api.deps import get_db, get_current_admin
+from app.schemas.news import ArticlePageRead
+from app.services.news import ArticleService
 
-router = APIRouter(prefix="/news", tags=["news"])
+router = APIRouter(prefix="/news", tags=["news"], dependencies=[Depends(get_current_admin)])
 
 
 @router.get("", response_model=ArticlePageRead)

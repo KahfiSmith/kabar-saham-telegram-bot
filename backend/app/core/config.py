@@ -22,6 +22,10 @@ class Settings(BaseSettings):
     news_retention_days: int = Field(default=7, ge=1)
     announcement_check_interval_minutes: int = Field(default=1, ge=1)
     app_base_url: str = ""
+    admin_password: str = "rahasia123"
+    jwt_secret: str = "ganti_dengan_secret_key_yang_panjang"
+    jwt_algorithm: str = "HS256"
+    jwt_access_token_expire_minutes: int = 60 * 24 * 7 # 7 days
 
     log_level: str = "INFO"
 

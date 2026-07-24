@@ -1,5 +1,17 @@
-from secrets import compare_digest
+from datetime import datetime, timedelta, timezone
+from typing import Any, Union
+from jose import jwt
+from app.core.config import settings
 
-
-def constant_time_equals(left: str, right: str) -> bool:
-    return compare_digest(left, right)
+def create_access_token(
+    subject: Union[str, Any], expires_delta: timedelta | None = None
+) -> str:
+    if expires_delta:
+        expire = datetime.now(timezone.utc) + expires_delta
+    else:
+        expire = datetime.now(timezone.utc) + timedelta(
+            minutes=settings.jwt_access_token_expire_minutes
+        )
+    to_encode = {"exp": expire, "sub": str(subject)}
+    encoded_jwt = jwt.encode(to_encode, settings.jwt_secret, algorithm=settings.jwt_algorithm)
+    return encoded_jwt

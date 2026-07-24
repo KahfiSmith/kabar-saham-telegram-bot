@@ -1,11 +1,11 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_db
+from app.api.deps import get_db, get_current_admin
 from app.schemas.error_log import ErrorLogRead
 from app.services.error_service import ErrorService
 
-router = APIRouter(prefix="/errors", tags=["errors"])
+router = APIRouter(prefix="/errors", tags=["errors"], dependencies=[Depends(get_current_admin)])
 
 
 @router.get("", response_model=list[ErrorLogRead])
