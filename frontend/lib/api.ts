@@ -1,9 +1,6 @@
 import axios from "axios";
 import { parseCookies } from "nookies";
 
-// Jika berjalan di browser (client-side), gunakan path relatif /api
-// Nginx akan otomatis mem-forward request ini ke backend (port 8000)
-// Jika berjalan di server Next.js (SSR), gunakan environment variable
 const getApiBaseUrl = () => {
   if (typeof window !== "undefined") {
     return "/api";
